@@ -94,6 +94,19 @@ local function MinTier()
     return math.max(1, math.min(7, math.floor(tonumber(Config.MinTier) or 4)))
 end
 
+-- One line at map load, so the server log shows whether the requirement is on.
+local function CountAllowed()
+    local n = 0
+    for _ in pairs(Allowed) do n = n + 1 end
+    return n
+end
+if Config.Enabled == true then
+    Log(string.format("on: tier %d and up play, %d countries exempt, allow group %s; never on Thunderdome or passworded games",
+        MinTier(), CountAllowed(), AllowGroup()))
+else
+    Log("off (Enabled is false in " .. kConfigFile .. ")")
+end
+
 -- State -------------------------------------------------------------------------------------
 
 -- Welcome and Spanish line already shown: [tostring(steamId)] = system time.

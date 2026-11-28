@@ -361,5 +361,7 @@ they cannot go to the ready room, join a team or join the join pool. They can st
 | `HiveSkillGiveUpSeconds` | `60` | after this long with no Hive skill the line says to reconnect |
 | `AllowGroup` | `"SudAllow"` | the Shine group `sud_allow` uses |
 
+From v1.6a the server log has one line at map load saying whether it is on, with the tier, how many countries are on the list and the allow group.
+
 `SSM_SkillRequirementState.json` remembers who has seen the welcome and the Spanish line (Steam
 ID and time, kept 12 hours).

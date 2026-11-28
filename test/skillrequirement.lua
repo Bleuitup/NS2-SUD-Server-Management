@@ -574,5 +574,20 @@ Run(35)
 check(Has(spare, "!joinq"), "reminder sent to a spectator who can play")
 check(not Has(low, "!joinq"), "no reminder for a held player")
 
+-- The map-load line in the server log (v1.6a).
+local function LoggedHas(pattern)
+    for _, t in ipairs(Logged) do if t:find(pattern, 1, true) then return true end end
+    return false
+end
+Logged = {}
+Reset()
+check(LoggedHas("[NS2 SUD] Skill Requirement: off (Enabled is false in SSM_SkillRequirement.json)"), "map load logs off by default")
+Logged = {}
+Reset({ Enabled = true, AllowedCountries = { "XA", "xb", "" } })
+check(LoggedHas("[NS2 SUD] Skill Requirement: on: tier 4 and up play, 2 countries exempt, allow group SudAllow; never on Thunderdome or passworded games"), "map load logs on with tier, country count and group")
+Logged = {}
+Reset({ Enabled = true, MinTier = 3, AllowGroup = "Friends" })
+check(LoggedHas("on: tier 3 and up play, 0 countries exempt, allow group Friends"), "map load line follows the settings")
+
 print(string.format("%d passed, %d failed", passes, failures))
 if failures > 0 then os.exit(1) end

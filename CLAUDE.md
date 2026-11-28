@@ -511,6 +511,7 @@ copy them into tracked files (author, 2026-11-27). Public text stays neutral; ne
   player per map: name, `#id`, country code, tier, `sud_allow #id`. Nothing tells the player
   their country.
 - Not on Thunderdome, not while the server has a password (`SSM.HasPassword`, from the pause).
+- **Map-load log line** (v1.6a, suggested by the Server Administration session, author's OK 2026-11-28): `[NS2 SUD] Skill Requirement: on: tier N and up play, N countries exempt, allow group X; ...` or `off (Enabled is false in SSM_SkillRequirement.json)`. From the config only; Thunderdome and the password are checked live, not logged.
 - `sud_allow` / `sud_disallow <#id|name|Steam ID>` (console, admins): `#id` via
   `Shine.GetClientByID`, names and numbers via `Shine:GetClient`, offline by NS2 ID or
   `STEAM_0`. Creates `AllowGroup` if missing (whitelist, immunity 0, `sud_allowed` only), user
@@ -528,6 +529,7 @@ copy them into tracked files (author, 2026-11-27). Public text stays neutral; ne
 
 ## Open threads (remind the author)
 
+- **v1.6a built 2026-11-28 on `fix/skill-log`**, not published: one server-log line at map load saying whether the Skill Requirement is on.
 - **v1.6 published and tagged 2026-11-27** (merged into `main`; Workshop updated 13:20 by the page clock): the Skill Requirement and `SSM.IsAdmin`. The description section is the author's three bullets (no ip-api line, the author's choice; the README still explains the lookup). **On on the 8v8 since 2026-11-27 21:29 UTC** (Server Administration session, author's OK; only `Enabled` and `AllowedCountries` changed, backup `SSM_SkillRequirement.json.bak-20261127T212932Z`); the 6v6 is off. It logs no line at map load, unlike the pause and All Talk. To see in game: the ip-api answer, the admin menu buttons, `#id` and name lookups, `SaveUsers` on the live file, the welcome's line lengths, the "¿" in the chat font.
 - **v1.4 published and tagged 2026-11-26** (merged into `main`; the Workshop description has the
   All talk section): All Talk on at round end and map load. To see in game: Shine's line, that it
@@ -662,7 +664,7 @@ Parked or dropped (2026-11-16):
   loading, the ready-room move, the country lookup (request, allowed, other, no lookup for T4,
   exempt or LAN, retries, the 30 s let-through), the messages and their once-only memory across a
   map change, admin lines, `SSM.IsAdmin`, `sud_allow` / `sud_disallow` (every case), Spanish, the
-  SUD Queue refusal and reminder. 112 checks.
+  SUD Queue refusal and reminder, the map-load log line. 115 checks.
 - Real behavior has to be checked on a server (Launch Pad listen server with Shine loaded). No
   test-only console commands.
 
@@ -683,6 +685,6 @@ Dragon's NSL Mod is whitelisted and does the same, and Dragon is no longer aroun
 
 ## Versioning
 
-Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"). Tag
+Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.6a: the Skill Requirement's map-load log line, built 2026-11-28, not released. Tag
 `vX.Y` (annotated, `"vX.Y - Workshop release"`) only after the author says the Workshop publish
 is live.
