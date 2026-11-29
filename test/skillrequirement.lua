@@ -589,5 +589,76 @@ Logged = {}
 Reset({ Enabled = true, MinTier = 3, AllowGroup = "Friends" })
 check(LoggedHas("on: tier 3 and up play, 0 countries exempt, allow group Friends"), "map load line follows the settings")
 
+-- Admins and mods only: groups in NoAllowGroups cannot use sud_allow (v1.62).
+Reset(kOn)
+check(Files["SSM_SkillRequirement.json"].NoAllowGroups[1] == "TrustedPlayer", "config: NoAllowGroups TrustedPlayer by default")
+super = NewPlayer("Super", kTeam1Index, 3000)
+trusted = NewPlayer("Trusted", kTeam1Index, 3000)
+member = NewPlayer("Member", kTeam1Index, 3000)
+Shine.UserData.Users[tostring(super.client.steamId)] = { Group = "Mod" }
+Shine.UserData.Users[tostring(trusted.client.steamId)] = { Group = "trustedplayer" }
+Shine.UserData.Users[tostring(member.client.steamId)] = { Group = "SudAllow" }
+low = NewPlayer("Pepe Low", kSpectatorIndex, 500)
+Console("sud_allow", trusted, "#4")
+check(Has(trusted, "Only admins can use sud_allow") and not Shine.UserData.Users[tostring(low.client.steamId)], "TrustedPlayer cannot sud_allow (any case)")
+Access[trusted.client] = { sud_allow = true }
+Console("sud_disallow", trusted, "#3")
+check(Shine.UserData.Users[tostring(member.client.steamId)] ~= nil, "nor sud_disallow, even with the permission")
+check(SSM.IsAdmin(trusted.client) == true, "TrustedPlayer keeps SSM's other admin commands")
+Run(2)
+check(Has(super, "Pepe Low") and not Has(trusted, "Pepe Low"), "only those who can use sud_allow are told about restricted players")
+Console("sud_allow", super, "#4")
+check(Shine.UserData.Users[tostring(low.client.steamId)].Group == "SudAllow", "another group's admin can")
+Reset({ Enabled = true, NoAllowGroups = {} })
+trusted = NewPlayer("Trusted", kTeam1Index, 3000)
+Shine.UserData.Users[tostring(trusted.client.steamId)] = { Group = "TrustedPlayer" }
+low = NewPlayer("Pepe Low", kSpectatorIndex, 500)
+Console("sud_allow", trusted, "#2")
+check(Shine.UserData.Users[tostring(low.client.steamId)] ~= nil, "NoAllowGroups empty: TrustedPlayer can, as in v1.6")
+
+-- The scoreboard button's status (v1.62).
+local StatusSent
+Server.SendNetworkMessage = function(client, name, message)
+    if name == "SSM_AllowStatus" then StatusSent[#StatusSent + 1] = { client = client, message = message } end
+end
+local function StatusPlayers(config)
+    Reset(config)
+    StatusSent = {}
+    super = NewPlayer("Super", kTeam1Index, 3000)     -- 1
+    trusted = NewPlayer("Trusted", kTeam1Index, 3000) -- 2
+    member = NewPlayer("Member", kTeam1Index, 3000)   -- 3
+    low = NewPlayer("Low", kSpectatorIndex, 500)      -- 4
+    NewPlayer("Bot", kTeam2Index, 0, { virtual = true })
+    Shine.UserData.Users[tostring(super.client.steamId)] = { Group = "SuperAdmin" }
+    Shine.UserData.Users[tostring(trusted.client.steamId)] = { Group = "TrustedPlayer" }
+    Shine.UserData.Users[tostring(member.client.steamId)] = { Group = "SudAllow" }
+end
+StatusPlayers(kOn)
+Run(1.5)
+check(#StatusSent == 1 and StatusSent[1].client == super.client, "status: only to who may use sud_allow")
+check(StatusSent[1].message.allowed == "3" and StatusSent[1].message.other == "1,2", "status: the allow group, and the other groups")
+Run(2)
+check(#StatusSent == 1, "status: not repeated at once")
+Console("sud_allow", super, "#4")
+Run(1.5)
+check(#StatusSent == 2 and StatusSent[2].message.allowed == "3,4", "status: sent again when it changes")
+Run(6)
+check(#StatusSent == 3, "status: repeated every few seconds")
+Password = true
+Run(6)
+check(#StatusSent == 4, "status: also while the server has a password")
+Thunderdome = true
+Run(10)
+check(#StatusSent == 4, "status: not on Thunderdome")
+Thunderdome, Password = false, false
+Shine.UserData.Users[tostring(super.client.steamId)] = nil
+Run(10)
+check(#StatusSent == 4, "status: stops when they are no longer an admin")
+StatusPlayers({ Enabled = false })
+Run(10)
+check(#StatusSent == 0, "status: nothing where the requirement is off (the 6v6)")
+Server.SendNetworkMessage = function() end
+
+
 print(string.format("%d passed, %d failed", passes, failures))
 if failures > 0 then os.exit(1) end

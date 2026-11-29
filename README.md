@@ -6,6 +6,7 @@ clock can stand still for everyone. It does nothing unless the server pauses. Di
 have one small client part too, which sets up the use prompt for a player who takes over a body.
 The join pool (v1.3) has one as well: the `SUD Queue` label on the scoreboard and the taskbar flash.
 The skill requirement (v1.6) adds two buttons to Shine's admin menu.
+The scoreboard menu (v1.62) adds its buttons and the mutes behind them.
 
 ## Commands and language
 
@@ -377,6 +378,10 @@ they cannot go to the ready room, join a team or join the join pool. They can st
 - Shine's admin menu has the same two buttons for the selected player: **Sud Allow** and
   **Remove Sud Allow** (Commands tab, NS2 SUD).
 - Shine's own `sh_setusergroup <player> SudAllow` works too.
+- From v1.62 the scoreboard's player menu has the button that fits the player (see Scoreboard menu).
+- From v1.62 Shine groups in `NoAllowGroups` (`TrustedPlayer`) cannot use `sud_allow` and
+  `sud_disallow` and do not get the line about restricted players, even with the permission. SSM's
+  other admin commands are still theirs.
 
 ### Server settings
 
@@ -390,8 +395,33 @@ they cannot go to the ready room, join a team or join the join pool. They can st
 | `UnknownCountryHoldSeconds` | `30` | how long a player waits for the country answer before being let through |
 | `HiveSkillGiveUpSeconds` | `60` | after this long with no Hive skill the line says to reconnect |
 | `AllowGroup` | `"SudAllow"` | the Shine group `sud_allow` uses |
+| `NoAllowGroups` | `["TrustedPlayer"]` | Shine groups that may not use `sud_allow` / `sud_disallow` (upper or lower case) |
 
 From v1.61a the server log has one line at map load saying whether it is on, with the tier, how many countries are on the list and the allow group.
 
 `SSM_SkillRequirementState.json` remembers who has seen the welcome and the Spanish line (Steam
 ID and time, kept 12 hours).
+
+## Scoreboard menu
+
+New in v1.62. Clicking a player on the scoreboard opens the game's own menu; these are added to it,
+on every server:
+
+- **NS2Panel profile**, after Steam profile. Not added when another mod already has one.
+- **Mute pings** and **Mute requests**, after the game's Mute voice and Mute text. All four are
+  separate. They last 6 hours per player like the game's, only change what the player who set them
+  gets, and are kept in `SSM_Mutes.json` on that player's machine.
+- Mute pings hides the game's pings (on screen, minimap and sound), the commander's included. Pings
+  other mods add are up to those mods: a client function, `SSM_GetPingsMuted(clientIndex)`, tells
+  them.
+- Mute requests covers medpack, ammo, order, structure, weld, healing, mist, drifter and harvester
+  requests: the voice line, and the alert and its sound when the player who set it commands. Taunts
+  and the other voice lines are not requests. Automatic alerts (under attack, lost a soldier) stay.
+- Muting someone's voice no longer stops their requests from reaching you as commander, which it
+  does in the game. Gags still do.
+- **Sud Allow** or **Remove Sud Allow**, only for players who can use `sud_allow`, only on servers
+  with the skill requirement on and never on Thunderdome. Players in another Shine group and bots
+  get no button. The server sends who is in the allow group only to those admins and checks again
+  when the button is used.
+
+Nothing to set up. The buttons follow the game's language (English, Spanish, Portuguese).

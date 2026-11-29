@@ -93,6 +93,16 @@ New in 1.3 and still being tested on live games.
 [*]Not on Thunderdome or passworded games
 [/list]
 
+[h1]Scoreboard menu[/h1]
+Click a player on the scoreboard. These are on top of what the game already has there.
+[list]
+[*][b]NS2Panel profile[/b] opens that player's NS2Panel page
+[*][b]Mute pings[/b] hides that player's pings, the commander's too
+[*][b]Mute requests[/b] silences that player's requests: medpack, ammo, orders, structures, welding, healing, mist, drifters and harvesters. When you command, you don't get their alerts either
+[*]Voice, text, pings and requests are muted separately, only for you, for 6 hours
+[*][b]Sud Allow[/b] and [b]Remove Sud Allow[/b] are there for admins on servers with a skill requirement
+[/list]
+
 The pause and the handling of disconnected players are ported from Dragon's NSL Mod.
 "
 image       = "preview.jpg"

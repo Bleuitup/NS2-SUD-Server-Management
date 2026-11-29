@@ -39,7 +39,10 @@ local kDefaultConfig = {
     UnknownCountryHoldSeconds = 30,
     HiveSkillGiveUpSeconds = 60,
     -- The Shine group sud_allow puts players in (created when missing).
-    AllowGroup = "SudAllow"
+    AllowGroup = "SudAllow",
+    -- Shine groups that may not use sud_allow / sud_disallow, although SSM's other admin commands
+    -- are theirs (author, 2026-11-29: admins and mods only).
+    NoAllowGroups = { "TrustedPlayer" }
 }
 local kStateFile = "SSM_SkillRequirementState.json"
 local kRememberSeconds = 12 * 60 * 60
@@ -50,6 +53,7 @@ local kCheckSeconds = 1
 local kWelcomeDelaySeconds = 5
 local kRefuseQuietSeconds = 1
 local kPermission = "sud_allowed"
+local kStatusRepeatSeconds = 5
 
 -- The game's tier names and where each starts (GetPlayerSkillTier).
 local kTierNames = { [1] = "Recruit", [2] = "Frontiersman", [3] = "Squad Leader", [4] = "Veteran",
@@ -89,6 +93,20 @@ local function AllowGroup()
     return type(Config.AllowGroup) == "string" and Config.AllowGroup ~= "" and Config.AllowGroup or "SudAllow"
 end
 SSM.AllowGroup = AllowGroup()
+
+local NoAllowGroups = {}
+for _, group in ipairs(type(Config.NoAllowGroups) == "table" and Config.NoAllowGroups or {}) do
+    NoAllowGroups[string.lower(tostring(group))] = true
+end
+
+-- Who may use sud_allow and sud_disallow.
+local function CanAllow(client)
+    local user = client and Shine and Shine.GetUserData and Shine:GetUserData(client)
+    if user and user.Group and NoAllowGroups[string.lower(tostring(user.Group))] then
+        return false
+    end
+    return SSM.IsAdmin(client, "sud_allow")
+end
 
 local function MinTier()
     return math.max(1, math.min(7, math.floor(tonumber(Config.MinTier) or 4)))
@@ -337,7 +355,7 @@ local function TellAdmins(client, tier, country)
     local target = id and ("#" .. id) or tostring(client:GetUserId())
     Server.ForAllPlayers(function(other)
         local admin = Server.GetOwner(other)
-        if admin and admin ~= client and SteamIdOf(admin) and SSM.IsAdmin(admin) then
+        if admin and admin ~= client and SteamIdOf(admin) and CanAllow(admin) then
             local language = SSM.LanguageOf(admin)
             if country and country ~= "" then
                 SSM.Notify(admin, SSM.Text(language, "skill_admin_country", name, target, country, tier, target))
@@ -441,12 +459,53 @@ local function Check(now)
     end)
 end
 
+-- The scoreboard menu's Sud Allow button (v1.62, PlayerMenu/Client.lua): who is in the allow group
+-- and who is in another group, sent only to players who may use sud_allow, when it changes and
+-- every few seconds.
+local StatusSent = {}   -- [client id] = { text, at }
+
+local function SendAllowStatus(now)
+    if Config.Enabled ~= true or GetIsThunderdome() or not Shine then
+        return
+    end
+    local admins, allowed, other = {}, {}, {}
+    local group = AllowGroup()
+    Server.ForAllPlayers(function(player)
+        local client = Server.GetOwner(player)
+        if not SteamIdOf(client) then
+            return
+        end
+        local user = Shine.GetUserData and Shine:GetUserData(client)
+        if user then
+            local list = user.Group == group and allowed or other
+            list[#list + 1] = client:GetId()
+        end
+        if CanAllow(client) then
+            admins[#admins + 1] = client
+        end
+    end)
+    local message = { allowed = table.concat(allowed, ","), other = table.concat(other, ",") }
+    local text = message.allowed .. "|" .. message.other
+    for _, admin in ipairs(admins) do
+        local id = admin:GetId()
+        local sent = StatusSent[id]
+        if not sent or sent.text ~= text or now - sent.at >= kStatusRepeatSeconds then
+            StatusSent[id] = { text = text, at = now }
+            Server.SendNetworkMessage(admin, "SSM_AllowStatus", message, true)
+        end
+    end
+end
+
 Event.Hook("UpdateServer", function()
     local now = Shared.GetTime()
     if now - lastCheck < kCheckSeconds then
         return
     end
     lastCheck = now
+    local sentOk, sentErr = pcall(SendAllowStatus, now)
+    if not sentOk then
+        Log("error: " .. tostring(sentErr))
+    end
     local ok, err = pcall(Check, now)
     if not ok then
         Log("error: " .. tostring(err))
@@ -454,6 +513,9 @@ Event.Hook("UpdateServer", function()
 end)
 
 Event.Hook("ClientDisconnect", function(client)
+    if client then
+        StatusSent[client:GetId()] = nil
+    end
     local steamId = SteamIdOf(client)
     if steamId then
         Info[steamId] = nil
@@ -518,7 +580,7 @@ local function EnsureGroup(group)
 end
 
 local function OnAllow(caller, ...)
-    if caller and not SSM.IsAdmin(caller, "sud_allow") then
+    if caller and not CanAllow(caller) then
         Reply(caller, "allow_no_access")
         return
     end
@@ -556,7 +618,7 @@ local function OnAllow(caller, ...)
 end
 
 local function OnDisallow(caller, ...)
-    if caller and not SSM.IsAdmin(caller, "sud_allow") then
+    if caller and not CanAllow(caller) then
         Reply(caller, "allow_no_access")
         return
     end
