@@ -44,8 +44,17 @@
 --     spectators who are not queued get "press F4 or type !joinq" privately, while the pool could
 --     place them (CurrentTeams). Mid-round the only new spectators are people who just connected,
 --     who may be away or alt-tabbed, hence the repeat. SpectatorHintEverySeconds 0 switches it off.
---   * Skill Requirement (v1.6): players it holds are refused !joinq and F4 (it says why) and get no
---     spectator hint.
+--   * Skill Requirement (v1.6): players it holds are refused !joinq and F4 (it says why), get no
+--     spectator hint and are never picked.
+--   * Uneven teams (v1.61a, author 2026-11-29): when one team has been short of players for more
+--     than 5 s (UnevenDelaySeconds), whatever the sizes and whether someone crashed or left,
+--     everyone queued gets 20 s (UnevenReadySeconds) to type !readyq, everyone is told the server
+--     is working on it, and admins are told they will have to approve. The ready player who leaves
+--     the smallest team gap is picked (MaxDifference does not apply); admins see the gap after
+--     joining and one of them types !okq. One player at a time. A held [D/C] body counts as the
+--     missing player, and an admin's !okq accepts that the joiner takes it over.
+--     No admin online: the pick joins without approval, but nobody takes over a body that way.
+--     The round-start wait is for pairs only.
 
 local kConfigFile = "SSM_JoinPool.json"
 local kDefaultConfig = {
@@ -63,7 +72,13 @@ local kDefaultConfig = {
     -- Spectators not in the pool are told how to join it this many seconds into a live round,
     -- then every SpectatorHintEverySeconds (0: never).
     SpectatorHintStartSeconds = 30,
-    SpectatorHintEverySeconds = 60
+    SpectatorHintEverySeconds = 60,
+    -- Uneven teams (v1.61a): fill the short team, after this many seconds, with this long to type
+    -- !readyq; the admins' line and the calls for players repeat this often.
+    UnevenFill = true,
+    UnevenDelaySeconds = 5,
+    UnevenReadySeconds = 20,
+    UnevenRepeatSeconds = 30
 }
 -- How often the pool is looked at, and how often the queued list is re-sent to every client
 -- (so players who connect later get it too).
@@ -111,6 +126,8 @@ local lastEvaluate, lastBroadcast, lastShield = -math.huge, -math.huge, -math.hu
 local poolChanged = true
 local roundStartedAt = nil   -- Shared.GetTime() when the current round went live
 local nextHintAt = nil       -- when the spectator hint is next due this round
+local Uneven = nil           -- the fill of a short team in progress: short, ready, asked, shown...
+local unevenSince, unevenShort, unknownSince = nil, nil, nil
 
 -- Still inside the round-start wait (OfferDelaySeconds): seconds left, or nil.
 local function OfferWaitLeft()
@@ -154,6 +171,9 @@ local function RemoveFromPool(steamId)
     if index then
         table.remove(Pool, index)
         poolChanged = true
+        if Uneven then
+            Uneven.ready[steamId], Uneven.asked[steamId] = nil, nil
+        end
         return true
     end
     return false
@@ -220,7 +240,8 @@ local function TeamMemberSkill(player, team)
 end
 
 -- { size, total } for a team, or nil when it cannot be judged (a held body, a bot, no skill).
-local function ReadTeam(gamerules, teamNumber)
+-- skipHeld: held bodies are left out instead (they count as missing players).
+local function ReadTeam(gamerules, teamNumber, skipHeld)
     local team = gamerules:GetTeam(teamNumber)
     if not team then
         return nil
@@ -229,6 +250,9 @@ local function ReadTeam(gamerules, teamNumber)
     local ok = true
     team:ForEachPlayer(function(player)
         local client = Server.GetOwner(player)
+        if skipHeld and client and SSM.SavedPlayers_IsPlaceholder and SSM.SavedPlayers_IsPlaceholder(client) then
+            return
+        end
         if not client or client:GetIsVirtual() then
             ok = false
             return
@@ -296,7 +320,8 @@ local function Candidates()
     for index, entry in ipairs(Pool) do
         local client = FindClient(entry.steamId)
         local player = client and client:GetControllingPlayer()
-        if player and IsBench(player:GetTeamNumber()) then
+        local held = player and SSM.SkillRequirement_IsHeld and SSM.SkillRequirement_IsHeld(client)
+        if player and not held and IsBench(player:GetTeamNumber()) then
             local marine, alien = FieldSkill(player, kTeam1Index), FieldSkill(player, kTeam2Index)
             if marine and alien then
                 list[#list + 1] = {
@@ -408,7 +433,7 @@ local function WithTeamsUnlocked(fn)
         lockTeams.TeamLock = true
     end
     if not ok then
-        Log("placing the pair failed: " .. tostring(result))
+        Log("placing failed: " .. tostring(result))
         return false
     end
     return result
@@ -569,8 +594,7 @@ local function Prune()
         local client = FindClient(Pool[i].steamId)
         local player = client and client:GetControllingPlayer()
         if not (player and IsBench(player:GetTeamNumber())) then
-            table.remove(Pool, i)
-            poolChanged = true
+            RemoveFromPool(Pool[i].steamId)
         end
     end
 end
@@ -585,6 +609,7 @@ local function ClearPool(notifyKey)
         end
     end
     Pool = {}
+    Uneven, unevenSince, unknownSince = nil, nil, nil
     ClearProposal()
     poolChanged = true
 end
@@ -625,9 +650,366 @@ local function WatchLock()
     end
 end
 
+-- Uneven teams (v1.61a) ------------------------------------------------------------------------
+
+-- One team short of players for UnevenDelaySeconds: everyone queued is asked to type !readyq, and
+-- the ready player who leaves the smallest gap is put to the admins, who approve with !okq. No
+-- admin online: the pick joins without it, but never into a held body.
+
+local function IsPaused()
+    return (SSMPause_GetIsGamePaused ~= nil and SSMPause_GetIsGamePaused() == true)
+        or (SSMPause_GetIsGamePausing ~= nil and SSMPause_GetIsGamePausing() == true)
+end
+
+local function TeamName(language, team)
+    return SSM.Text(language, team == kTeam1Index and "team_marines" or "team_aliens")
+end
+
+-- The clients who may approve: everyone who can use sud_joinpool.
+local function AdminsOnline()
+    local list = {}
+    Server.ForAllPlayers(function(player)
+        local client = Server.GetOwner(player)
+        if SteamIdOf(client) and SSM.IsAdmin(client, "sud_joinpool") then
+            list[#list + 1] = client
+        end
+    end)
+    return list
+end
+
+-- The held body a joiner of that team would take over: { owner, name, class }, or nil.
+local function BodyOn(team)
+    return SSM.SavedPlayers_OldestHeld and SSM.SavedPlayers_OldestHeld(team) or nil
+end
+
+-- "off" (the queue may not run now), "unknown" (a team cannot be read this moment, or has a bot),
+-- "even", or "uneven" with both teams and the short one. Held bodies count as missing players.
+local function ReadSides()
+    if Config.UnevenFill ~= true or OffReason() or not IsLive() or LockState() ~= "locked" or IsPaused() then
+        return "off"
+    end
+    local gamerules = GetGamerules()
+    local marines, aliens = ReadTeam(gamerules, kTeam1Index, true), ReadTeam(gamerules, kTeam2Index, true)
+    if not (marines and aliens) then
+        return "unknown"
+    end
+    if marines.size == aliens.size then
+        return "even"
+    end
+    return "uneven", marines, aliens, marines.size < aliens.size and kTeam1Index or kTeam2Index
+end
+
+-- A spectator needs a free slot, counted as Saved Players counts them (every held body keeps its
+-- slot), unless they take over a body. Someone in the ready room already holds one.
+local function CanSeatOne(candidate, body)
+    if body or not candidate.needsSlot then
+        return true
+    end
+    local playing = SSM.SavedPlayers_HeldCount and SSM.SavedPlayers_HeldCount() or 0
+    Server.ForAllPlayers(function(player)
+        local client = Server.GetOwner(player)
+        if client and not client:GetIsVirtual() and not client:GetIsSpectator() then
+            playing = playing + 1
+        end
+    end)
+    return playing < Server.GetMaxPlayers() and CanSeat({ candidate })
+end
+
+-- The ready player leaving the smallest gap (no limit: an admin decides), or nil and whether
+-- anyone was ready. Ties go to whoever has waited longest.
+local function FindBestSingle(marines, aliens, short)
+    local body = BodyOn(short)
+    local best, anyReady
+    for _, candidate in ipairs(Candidates()) do
+        if Uneven.ready[candidate.steamId] then
+            anyReady = true
+            if CanSeatOne(candidate, body) then
+                local after = Gap(marines, aliens, short == kTeam1Index and candidate.marine or nil,
+                    short == kTeam2Index and candidate.alien or nil)
+                if not best or math.abs(after) < math.abs(best.after) - 1e-9 then
+                    best = { steamId = candidate.steamId, client = candidate.client, player = candidate.player,
+                        name = candidate.player:GetName(), after = after, body = body }
+                end
+            end
+        end
+    end
+    return best, anyReady
+end
+
+-- What admins were shown still holds: the same player, the same body, the same gap.
+local function SamePick(shown, best)
+    return shown ~= nil and shown.steamId == best.steamId
+        and (shown.body and shown.body.owner) == (best.body and best.body.owner)
+        and FormatGap("en", shown.after) == FormatGap("en", best.after)
+end
+
+local function ReadyCount()
+    local count = 0
+    for _, entry in ipairs(Pool) do
+        if Uneven.ready[entry.steamId] then
+            count = count + 1
+        end
+    end
+    return count
+end
+
+local function TellPick(best, marines, aliens, short, admins)
+    for _, client in ipairs(admins) do
+        local language = SSM.LanguageOf(client)
+        Say(client, "joinpool_uneven_pick", marines.size, aliens.size, ReadyCount(), best.name,
+            TeamName(language, short), FormatGap(language, best.after))
+        if best.body then
+            SSM.Notify(client, SSM.Text(language, "joinpool_uneven_pick_body", best.body.name, best.body.class), true)
+        end
+        SSM.Notify(client, SSM.Text(language, "joinpool_uneven_pick_okq"), true)
+    end
+end
+
+-- Puts a pick to the admins, and tells the player (and whoever was the pick until now).
+local function ShowPick(best, marines, aliens, short, admins, now)
+    local old = Uneven.shown
+    Uneven.shown = best
+    Uneven.nextRepeat = now + Config.UnevenRepeatSeconds
+    TellPick(best, marines, aliens, short, admins)
+    if not old or old.steamId ~= best.steamId then
+        if old and PoolIndex(old.steamId) and FindClient(old.steamId) then
+            Say(FindClient(old.steamId), "joinpool_uneven_not_pick")
+        end
+        Say(best.client, "joinpool_uneven_pick_you", TeamName(SSM.LanguageOf(best.client), short))
+    end
+    Log(string.format("uneven %dv%d: %s is the pick for %s, gap after %.0f%s", marines.size, aliens.size, best.name,
+        TeamName("en", short), best.after, best.body and (", takes over " .. best.body.name) or ""))
+end
+
+-- The pick joins, with Lockteams lifted for that join only. `admin`: who approved, or nil.
+local function PlacePick(best, short, admin)
+    local joined = WithTeamsUnlocked(function()
+        return (GetGamerules():JoinTeam(best.player, short))
+    end)
+    Uneven.shown = nil
+    if not joined then
+        Uneven.ready[best.steamId] = nil
+        Say(best.client, "joinpool_failed_you")
+        Log(best.name .. " could not be placed")
+        return false
+    end
+    RemoveFromPool(best.steamId)
+    local adminPlayer = admin and admin:GetControllingPlayer()
+    local adminName = adminPlayer and adminPlayer:GetName()
+    SayToEveryone(nil, adminName and "joinpool_uneven_done_admin" or "joinpool_uneven_done", function(language)
+        if adminName then
+            return best.name, TeamName(language, short), adminName, FormatGap(language, best.after)
+        end
+        return best.name, TeamName(language, short), FormatGap(language, best.after)
+    end)
+    Log(string.format("placed %s (%s), gap %.0f, %s%s", best.name, TeamName("en", short), best.after,
+        adminName and ("approved by " .. adminName) or "no admin online",
+        best.body and (", into " .. best.body.name .. "'s body") or ""))
+    return true
+end
+
+-- Asks queued players who have not been asked yet (or everyone not ready, on a repeat).
+local function AskQueue(short, now, again)
+    for _, entry in ipairs(Pool) do
+        local id = entry.steamId
+        if not Uneven.ready[id] and (again or not Uneven.asked[id]) then
+            local client = FindClient(id)
+            if client then
+                Uneven.asked[id] = true
+                Uneven.askedAt = Uneven.askedAt or now
+                Say(client, "joinpool_uneven_ready", TeamName(SSM.LanguageOf(client), short), Config.UnevenReadySeconds)
+                Flash(client)
+            end
+        end
+    end
+end
+
+-- Nobody to pick: admins are told once, the bench is asked to queue, at most every repeat.
+local function AskBench(short, admins, adminKey, now)
+    if Uneven.toldAdmins ~= adminKey then
+        Uneven.toldAdmins = adminKey
+        for _, client in ipairs(admins) do
+            Say(client, adminKey)
+        end
+    end
+    if now < Uneven.nextBench then
+        return
+    end
+    Uneven.nextBench = now + Config.UnevenRepeatSeconds
+    local key = Config.F4JoinsQueue == true and "joinpool_uneven_hint" or "joinpool_uneven_hint_no_f4"
+    Server.ForAllPlayers(function(player)
+        local client = Server.GetOwner(player)
+        local steamId = SteamIdOf(client)
+        if steamId and IsBench(player:GetTeamNumber()) and not PoolIndex(steamId)
+            and not (SSM.SkillRequirement_IsHeld and SSM.SkillRequirement_IsHeld(client)) then
+            Say(client, key, TeamName(SSM.LanguageOf(client), short))
+        end
+    end)
+end
+
+local function StopUneven(tellQueue)
+    local old = Uneven
+    Uneven, unevenSince, unknownSince = nil, nil, nil
+    if not old then
+        return
+    end
+    if tellQueue then
+        for _, entry in ipairs(Pool) do
+            local client = old.asked[entry.steamId] and FindClient(entry.steamId)
+            if client then
+                Say(client, "joinpool_uneven_over")
+            end
+        end
+    end
+end
+
+local function StartUneven(short, now)
+    Uneven = { short = short, ready = {}, asked = {}, nextRepeat = now + Config.UnevenRepeatSeconds, nextBench = now }
+    if Proposal then
+        for _, steamId in ipairs({ Proposal.marine, Proposal.alien }) do
+            local client = FindClient(steamId)
+            if client then
+                Say(client, "joinpool_uneven_pair_off")
+            end
+        end
+        ClearProposal()
+        Log("teams went uneven, pair cancelled")
+    end
+end
+
+local function Announce(marines, aliens, short, admins)
+    SayToEveryone(nil, "joinpool_uneven_public", function(language)
+        return marines.size, aliens.size, TeamName(language, short)
+    end)
+    for _, client in ipairs(admins) do
+        Say(client, "joinpool_uneven_admin")
+    end
+    Log(string.format("uneven %dv%d, filling %s", marines.size, aliens.size, TeamName("en", short)))
+end
+
+local function EvaluateUneven(now)
+    local state, marines, aliens, short = ReadSides()
+    if state == "off" or state == "even" then
+        StopUneven(state == "even")
+        return
+    end
+    if state == "unknown" then
+        -- A team can be unreadable for a moment; a bot or a lasting problem stops the fill.
+        unknownSince = unknownSince or now
+        if now - unknownSince > Config.UnevenDelaySeconds then
+            StopUneven(true)
+        end
+        return
+    end
+    unknownSince = nil
+
+    if not unevenSince or unevenShort ~= short then
+        StopUneven(true)
+        unevenSince, unevenShort = now, short
+    end
+    if now - unevenSince <= Config.UnevenDelaySeconds then
+        return
+    end
+    if not Uneven then
+        StartUneven(short, now)
+    end
+
+    local admins = AdminsOnline()
+    -- Nobody to answer for a held body: wait for an admin, the owner, or the body to go.
+    if #admins == 0 and BodyOn(short) then
+        Uneven.shown = nil
+        for _, entry in ipairs(Pool) do
+            local client = not Uneven.asked[entry.steamId] and FindClient(entry.steamId)
+            if client and not (Uneven.waiting and Uneven.waiting[entry.steamId]) then
+                Uneven.waiting = Uneven.waiting or {}
+                Uneven.waiting[entry.steamId] = true
+                Say(client, "joinpool_uneven_no_admin")
+            end
+        end
+        return
+    end
+    if not Uneven.announced then
+        Uneven.announced = true
+        Announce(marines, aliens, short, admins)
+    end
+
+    AskQueue(short, now, false)
+    if #Pool == 0 then
+        -- The next player to queue gets the whole wait.
+        Uneven.askedAt, Uneven.shown = nil, nil
+        AskBench(short, admins, "joinpool_uneven_none", now)
+        return
+    end
+    if not Uneven.askedAt or now - Uneven.askedAt < Config.UnevenReadySeconds then
+        return
+    end
+
+    local best, anyReady = FindBestSingle(marines, aliens, short)
+    if not best then
+        Uneven.shown = nil
+        AskBench(short, admins, anyReady and "joinpool_uneven_no_slot" or "joinpool_uneven_none", now)
+        if now >= Uneven.nextRepeat then
+            Uneven.nextRepeat = now + Config.UnevenRepeatSeconds
+            AskQueue(short, now, true)
+        end
+        return
+    end
+    Uneven.toldAdmins = nil
+
+    if #admins == 0 then
+        PlacePick(best, short, nil)
+    elseif not Uneven.shown or Uneven.shown.steamId ~= best.steamId
+        or (Uneven.shown.body and Uneven.shown.body.owner) ~= (best.body and best.body.owner)
+        or now >= Uneven.nextRepeat then
+        ShowPick(best, marines, aliens, short, admins, now)
+    end
+end
+
+-- !readyq from a queued player while a team is short. Returns whether it was one.
+local function ReadyForUneven(client, steamId)
+    if not Uneven then
+        return false
+    end
+    if not PoolIndex(steamId) then
+        Say(client, "joinpool_uneven_queue_first")
+        return true
+    end
+    if not Uneven.asked[steamId] then
+        return false
+    end
+    Uneven.ready[steamId] = true
+    Say(client, "joinpool_uneven_ready_ok")
+    return true
+end
+
+-- !okq: an admin approves the pick they were shown. Anything that changed since is shown again.
+local function Approve(client)
+    if not SSM.IsAdmin(client, "sud_joinpool") then
+        Say(client, "joinpool_ok_no_access")
+        return
+    end
+    Prune()
+    local state, marines, aliens, short = ReadSides()
+    if not (Uneven and Uneven.shown and state == "uneven" and short == Uneven.short) then
+        Say(client, "joinpool_ok_none")
+        return
+    end
+    local best = FindBestSingle(marines, aliens, short)
+    if not best then
+        Uneven.shown = nil
+        Say(client, "joinpool_ok_none")
+    elseif not SamePick(Uneven.shown, best) then
+        Say(client, "joinpool_ok_changed")
+        ShowPick(best, marines, aliens, short, AdminsOnline(), Shared.GetTime())
+    elseif not PlacePick(best, short, client) then
+        Say(client, "joinpool_ok_failed", best.name)
+    end
+end
+
 local function Evaluate()
     Prune()
     WatchLock()
+    EvaluateUneven(Shared.GetTime())
 
     if Proposal then
         local stillThere = FindClient(Proposal.marine) and FindClient(Proposal.alien)
@@ -776,9 +1158,24 @@ local function JoinPoolRequest(client, viaF4)
     else
         Pool[#Pool + 1] = { steamId = steamId, since = Shared.GetTime() }
         poolChanged = true
-        Say(client, "joinpool_added", #Pool, Config.MaxDifference)
+        local pairsPossible = CurrentTeams() ~= nil
+        -- Only promise a pair when the sizes can give one (v1.61a).
+        if pairsPossible then
+            Say(client, "joinpool_added", #Pool, Config.MaxDifference)
+        else
+            Say(client, "joinpool_added_wait", #Pool)
+        end
+        local gamerules = GetGamerules()
+        local sizes = {}
+        for _, team in ipairs({ kTeam1Index, kTeam2Index }) do
+            local count = 0
+            gamerules:GetTeam(team):ForEachPlayer(function() count = count + 1 end)
+            sizes[team] = count
+        end
+        Log(string.format("%s (%d) joined the pool with %s, %d waiting, teams %dv%d", player:GetName(), steamId,
+            viaF4 and "F4" or "!joinq", #Pool, sizes[kTeam1Index], sizes[kTeam2Index]))
         local left = OfferWaitLeft()
-        if left then
+        if left and pairsPossible then
             Say(client, "joinpool_wait_start", Config.OfferDelaySeconds, math.ceil(left))
         end
     end
@@ -908,7 +1305,9 @@ SSM.ListCommand("!listq", "cmd_listq")
 SSM.AddChatCommand("readyq", function(client)
     local steamId = SteamIdOf(client)
     if not (steamId and Proposal and (Proposal.marine == steamId or Proposal.alien == steamId)) then
-        Say(client, "joinpool_ready_none")
+        if not (steamId and ReadyForUneven(client, steamId)) then
+            Say(client, "joinpool_ready_none")
+        end
         return
     end
     Proposal.ready[steamId] = true
@@ -920,6 +1319,9 @@ SSM.AddChatCommand("readyq", function(client)
     end
 end)
 SSM.ListCommand("!readyq", "cmd_ready")
+
+SSM.AddChatCommand("okq", Approve)
+SSM.ListCommand("!okq", "cmd_okq")
 
 -- sud_joinpool on|off, this round only (the pool is on by default and every new round starts on).
 -- Who: the server console and every Shine admin (SSM.IsAdmin: anyone in a Shine user group but
@@ -962,4 +1364,5 @@ SSM.ListCommand("sud_joinpool", "cmd_sud_joinpool", true)
 -- For the tests.
 SSM.JoinPool_GetPool = function() return Pool end
 SSM.JoinPool_GetProposal = function() return Proposal end
+SSM.JoinPool_GetUneven = function() return Uneven end
 SSM.JoinPool_GetConfig = function() return Config end

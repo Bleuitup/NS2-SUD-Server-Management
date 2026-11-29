@@ -261,13 +261,39 @@ During a live 6v6 or 7v7 round, players waiting to get in no longer need an admi
 - Whoever does not type `!readyq` in time leaves the pool; whoever did stays and can be paired again.
 - The command is `!readyq`, not `!ready`, so it never mixes with Shine's tournament mode ready-up
   (v1.3c: on the live 8v8, the pool's `!ready` did not get through).
-- Uneven teams (usually someone who crashed, whose body Disconnected players keeps) and 8v8 are
-  left alone, and so is a team holding a disconnected body.
+- Pairs are only made at even 6v6 and 7v7 with no disconnected body on a team. At other sizes
+  `!joinq` and F4 still queue the player, who is told they will be asked when a place opens up
+  (v1.61a). Every queue join is in the server log.
+- **Uneven teams are filled** (v1.61a): see below.
 - The pool empties when the round ends. Players in it are not kicked by Shine's AFK kick while they
   wait; the 30-second `!readyq` deadline catches anyone who walked away.
 - It is on by default. **`sud_joinpool off`** / **`on`** in the console switches it for the rest of
   the round; the next round starts on again. The server console and every Shine admin (anyone in
   a Shine user group) can use it, with no config change.
+
+### Uneven teams
+
+New in v1.61a. When one team has been short of players for more than 5 seconds, at any sizes and
+whether someone crashed or left:
+
+- Everyone is told the teams are uneven and the server is working on it, players in the pool are
+  asked to type `!readyq` within 20 seconds, and admins are told they will have to approve.
+- The ready player who leaves the smallest difference between the team averages is picked. The 75
+  limit does not apply. Admins see who it is and the difference after they join.
+- **`!okq`** from any one admin (everyone who can use `sud_joinpool`, on either team) lets them in,
+  as a normal join with the lock lifted for it. If the pick or the difference changed since it was
+  shown, it is shown again and needs another `!okq`. No answer leaves the place open; the line
+  repeats every 30 seconds.
+- A disconnected player's body counts as the missing player. The admins' line says whose body the
+  joiner would take over and what it is. If the owner comes back first, nothing happens.
+- **No admin online:** the pick joins without approval, but nobody takes over a body that way.
+- One player at a time. The others stay in the pool, and stay ready while the team is still short.
+- With the pool empty or nobody ready, admins are told once and spectators and the ready room are
+  asked to press F4 or type `!joinq` every 30 seconds. Not being ready drops nobody from the pool.
+- A spectator needs a free player slot, unless they take over a body.
+- It stops when the teams are even, the teams are unlocked, the game is paused or the round ends. A
+  pair waiting on `!readyq` when the teams go uneven is cancelled; both stay in the pool. The
+  round-start wait does not apply. A bot on a team stops it.
 
 ### Server settings
 
@@ -284,6 +310,10 @@ During a live 6v6 or 7v7 round, players waiting to get in no longer need an admi
 | `F4JoinsQueue` | `true` | `false`: F4 always works as usual (the spectator reminder then only mentions `!joinq`) |
 | `SpectatorHintStartSeconds` | `30` | seconds into a live round before the first spectator reminder |
 | `SpectatorHintEverySeconds` | `60` | seconds between reminders; `0` switches them off |
+| `UnevenFill` | `true` | `false`: uneven teams are left alone |
+| `UnevenDelaySeconds` | `5` | how long teams must be uneven before the pool acts |
+| `UnevenReadySeconds` | `20` | time to type `!readyq` before a player is picked |
+| `UnevenRepeatSeconds` | `30` | how often the admins' line and the calls for players repeat |
 
 ## All talk
 
@@ -361,7 +391,7 @@ they cannot go to the ready room, join a team or join the join pool. They can st
 | `HiveSkillGiveUpSeconds` | `60` | after this long with no Hive skill the line says to reconnect |
 | `AllowGroup` | `"SudAllow"` | the Shine group `sud_allow` uses |
 
-From v1.6a the server log has one line at map load saying whether it is on, with the tier, how many countries are on the list and the allow group.
+From v1.61a the server log has one line at map load saying whether it is on, with the tier, how many countries are on the list and the allow group.
 
 `SSM_SkillRequirementState.json` remembers who has seen the welcome and the Spanish line (Steam
 ID and time, kept 12 hours).

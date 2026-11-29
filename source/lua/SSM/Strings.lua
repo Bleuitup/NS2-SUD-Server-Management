@@ -199,9 +199,9 @@ en.team_aliens = "Aliens"
 es.team_aliens = "Aliens"
 pt.team_aliens = "Aliens"
 
-en.cmd_joinq = "Wait in the SUD Queue during a live 6v6 or 7v7 with the teams locked (spectators and ready room). As a spectator, F4 does the same"
-es.cmd_joinq = "Esperar en la SUD Queue durante una partida 6v6 o 7v7 en curso con los equipos bloqueados (espectadores y sala de espera). Como espectador, F4 hace lo mismo"
-pt.cmd_joinq = "Esperar na SUD Queue durante uma partida 6v6 ou 7v7 em andamento com os times travados (espectadores e sala de espera). Como espectador, F4 faz o mesmo"
+en.cmd_joinq = "Wait in the SUD Queue during a live round with the teams locked (spectators and ready room). As a spectator, F4 does the same"
+es.cmd_joinq = "Esperar en la SUD Queue durante una partida en curso con los equipos bloqueados (espectadores y sala de espera). Como espectador, F4 hace lo mismo"
+pt.cmd_joinq = "Esperar na SUD Queue durante uma partida em andamento com os times travados (espectadores e sala de espera). Como espectador, F4 faz o mesmo"
 
 en.cmd_exitq = "Leave the SUD Queue"
 es.cmd_exitq = "Salir de la SUD Queue"
@@ -459,3 +459,104 @@ pt.disallow_other_group = "%s está no grupo do Shine %s, não em %s. Nada foi a
 en.disallow_done = "%s was removed from %s."
 es.disallow_done = "%s fue quitado de %s."
 pt.disallow_done = "%s foi removido de %s."
+
+-- Uneven teams (v1.61a).
+en.joinpool_added_wait = "You are in the SUD Queue (%d waiting). When a place opens up, you will be asked to type !readyq."
+es.joinpool_added_wait = "Está en la SUD Queue (%d esperando). Cuando haya un lugar, se pedirá escribir !readyq."
+pt.joinpool_added_wait = "Você está na SUD Queue (%d esperando). Quando houver uma vaga, vamos pedir para digitar !readyq."
+
+en.joinpool_uneven_public = "Teams are %dv%d. NS2 SUD is working on it: finding a player for %s in the SUD Queue."
+es.joinpool_uneven_public = "Los equipos están %dv%d. NS2 SUD está buscando un jugador para %s en la SUD Queue."
+pt.joinpool_uneven_public = "Os times estão %dv%d. O NS2 SUD está procurando um jogador para %s na SUD Queue."
+
+en.joinpool_uneven_admin = "Admins: you will be asked to approve who joins, with !okq."
+es.joinpool_uneven_admin = "Admins: se les pedirá aprobar quién entra, con !okq."
+pt.joinpool_uneven_admin = "Admins: vamos pedir para vocês aprovarem quem entra, com !okq."
+
+en.joinpool_uneven_ready = "%s need a player. Type !readyq within %d seconds if you can join."
+es.joinpool_uneven_ready = "Falta un jugador en %s. Para entrar, escribir !readyq en los próximos %d segundos."
+pt.joinpool_uneven_ready = "Falta um jogador nos %s. Para entrar, digite !readyq nos próximos %d segundos."
+
+en.joinpool_uneven_ready_ok = "You are ready. The player who keeps the teams closest is picked."
+es.joinpool_uneven_ready_ok = "Listo. Entra quien deje los equipos más parejos."
+pt.joinpool_uneven_ready_ok = "Pronto. Entra quem deixar os times mais equilibrados."
+
+en.joinpool_uneven_queue_first = "Join the SUD Queue first: press F4 or type !joinq from spectator or the ready room."
+es.joinpool_uneven_queue_first = "Primero hay que entrar a la SUD Queue: F4 o !joinq, como espectador o en la sala de espera."
+pt.joinpool_uneven_queue_first = "Entre primeiro na SUD Queue: F4 ou !joinq, como espectador ou na sala de espera."
+
+en.joinpool_uneven_pick = "Teams are %dv%d. %d ready in the SUD Queue. %s is the closest elo match for %s. Team average difference after joining: %s."
+es.joinpool_uneven_pick = "Los equipos están %dv%d. %d listos en la SUD Queue. %s es quien mejor encaja por elo en %s. Diferencia promedio entre equipos después de entrar: %s."
+pt.joinpool_uneven_pick = "Os times estão %dv%d. %d prontos na SUD Queue. %s é quem melhor encaixa por elo nos %s. Diferença média entre os times depois de entrar: %s."
+
+en.joinpool_uneven_pick_body = "They would take over [D/C] %s (%s)."
+es.joinpool_uneven_pick_body = "Tomaría el lugar de [D/C] %s (%s)."
+pt.joinpool_uneven_pick_body = "Assumiria o lugar de [D/C] %s (%s)."
+
+en.joinpool_uneven_pick_okq = "Type !okq to approve."
+es.joinpool_uneven_pick_okq = "Escriba !okq para aprobar."
+pt.joinpool_uneven_pick_okq = "Digite !okq para aprovar."
+
+en.joinpool_uneven_pick_you = "You are the closest match for %s. Waiting for an admin to approve."
+es.joinpool_uneven_pick_you = "Es quien mejor encaja en %s. Falta que un admin lo apruebe."
+pt.joinpool_uneven_pick_you = "Você é quem melhor encaixa nos %s. Falta um admin aprovar."
+
+en.joinpool_uneven_not_pick = "Another player is the closest match now. You stay in the SUD Queue."
+es.joinpool_uneven_not_pick = "Ahora otro jugador encaja mejor. Sigue en la SUD Queue."
+pt.joinpool_uneven_not_pick = "Agora outro jogador encaixa melhor. Você continua na SUD Queue."
+
+en.joinpool_uneven_none = "Nobody in the SUD Queue is ready to join yet."
+es.joinpool_uneven_none = "Todavía no hay nadie listo para entrar en la SUD Queue."
+pt.joinpool_uneven_none = "Ainda não há ninguém pronto para entrar na SUD Queue."
+
+en.joinpool_uneven_no_slot = "Players in the SUD Queue are ready, but there is no free player slot."
+es.joinpool_uneven_no_slot = "Hay jugadores listos en la SUD Queue, pero no queda ningún slot de jugador libre."
+pt.joinpool_uneven_no_slot = "Há jogadores prontos na SUD Queue, mas não há slot de jogador livre."
+
+en.joinpool_uneven_hint = "%s need a player. Press F4 or type !joinq to join the SUD Queue."
+es.joinpool_uneven_hint = "Falta un jugador en %s. Presione F4 o escriba !joinq para entrar a la SUD Queue."
+pt.joinpool_uneven_hint = "Falta um jogador nos %s. Aperte F4 ou digite !joinq para entrar na SUD Queue."
+
+en.joinpool_uneven_hint_no_f4 = "%s need a player. Type !joinq to join the SUD Queue."
+es.joinpool_uneven_hint_no_f4 = "Falta un jugador en %s. Escriba !joinq para entrar a la SUD Queue."
+pt.joinpool_uneven_hint_no_f4 = "Falta um jogador nos %s. Digite !joinq para entrar na SUD Queue."
+
+en.joinpool_uneven_no_admin = "A disconnected player's place can only be taken with an admin's approval, and no admin is online. You stay in the SUD Queue."
+es.joinpool_uneven_no_admin = "El lugar de un jugador desconectado solo se toma con la aprobación de un admin, y no hay ninguno conectado. Sigue en la SUD Queue."
+pt.joinpool_uneven_no_admin = "O lugar de um jogador desconectado só pode ser assumido com a aprovação de um admin, e não há nenhum online. Você continua na SUD Queue."
+
+en.joinpool_uneven_pair_off = "The teams are no longer even, so that pair is off. You stay in the SUD Queue."
+es.joinpool_uneven_pair_off = "Los equipos ya no están parejos, así que ese par queda sin efecto. Sigue en la SUD Queue."
+pt.joinpool_uneven_pair_off = "Os times já não estão iguais, então esse par foi cancelado. Você continua na SUD Queue."
+
+en.joinpool_uneven_over = "No player is needed now. You stay in the SUD Queue."
+es.joinpool_uneven_over = "Ya no falta ningún jugador. Sigue en la SUD Queue."
+pt.joinpool_uneven_over = "Já não falta nenhum jogador. Você continua na SUD Queue."
+
+en.joinpool_uneven_done = "%s joined %s from the SUD Queue. Elo difference now: %s."
+es.joinpool_uneven_done = "%s entró a %s desde la SUD Queue. Diferencia de elo ahora: %s."
+pt.joinpool_uneven_done = "%s entrou nos %s pela SUD Queue. Diferença de elo agora: %s."
+
+en.joinpool_uneven_done_admin = "%s joined %s from the SUD Queue, approved by %s. Elo difference now: %s."
+es.joinpool_uneven_done_admin = "%s entró a %s desde la SUD Queue, con la aprobación de %s. Diferencia de elo ahora: %s."
+pt.joinpool_uneven_done_admin = "%s entrou nos %s pela SUD Queue, com a aprovação de %s. Diferença de elo agora: %s."
+
+en.joinpool_ok_no_access = "Only admins can approve a join with !okq."
+es.joinpool_ok_no_access = "Solo los admins pueden aprobar una entrada con !okq."
+pt.joinpool_ok_no_access = "Só admins podem aprovar uma entrada com !okq."
+
+en.joinpool_ok_none = "There is no join waiting for approval."
+es.joinpool_ok_none = "No hay ninguna entrada esperando aprobación."
+pt.joinpool_ok_none = "Não há nenhuma entrada esperando aprovação."
+
+en.joinpool_ok_changed = "That changed since it was shown. Here it is again:"
+es.joinpool_ok_changed = "Eso cambió desde que se mostró. Ahora es así:"
+pt.joinpool_ok_changed = "Isso mudou desde que foi mostrado. Agora é assim:"
+
+en.joinpool_ok_failed = "The server could not put %s on the team."
+es.joinpool_ok_failed = "El servidor no pudo poner a %s en el equipo."
+pt.joinpool_ok_failed = "O servidor não conseguiu colocar %s no time."
+
+en.cmd_okq = "Approve the SUD Queue player who fills a short team (admins)"
+es.cmd_okq = "Aprobar al jugador de la SUD Queue que completa un equipo (admins)"
+pt.cmd_okq = "Aprovar o jogador da SUD Queue que completa um time (admins)"

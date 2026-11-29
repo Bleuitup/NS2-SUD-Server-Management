@@ -155,10 +155,13 @@ end
 
 -- Most tests switch the round-start wait off (OfferDelaySeconds 0) so pairs are offered at once;
 -- Reset(true) keeps the defaults, wait included.
-local function Reset(defaults)
+local function Reset(defaults, config)
     Files, Now, Hooks, Notified, Net, Joins, Players, LockDuringJoin, AFKResets, Admins = {}, 0, {}, {}, {}, {}, {}, {}, {}, {}
     if not defaults then
         Files["SSM_JoinPool.json"] = { OfferDelaySeconds = 0 }
+    end
+    if config then
+        Files["SSM_JoinPool.json"] = config
     end
     nextId, MaxPlayers, Reserved, Started = 0, 16, 0, true
     LockTeams.TeamLock = true
@@ -733,6 +736,438 @@ spec = NewPlayer("Spec", kSpectatorIndex, 1000)
 Say(spec, "!lang es")
 Run(31)
 check(Has(spec, "Para jugar: presione F4 o escriba !joinq"), "hint in Spanish")
+
+-- Uneven teams (v1.61a) ------------------------------------------------------------------------
+
+-- Marines one short: size - 1 against size. options: admin (default true), config, marine, alien.
+local Admin
+local function Short(size, options)
+    options = options or {}
+    local config = nil
+    if options.config then
+        config = { OfferDelaySeconds = 0 }
+        for k, v in pairs(options.config) do config[k] = v end
+    end
+    Reset(false, config)
+    ShineUsers = {}
+    m, a = Teams(size, options.marine, options.alien)
+    m[size].team = kSpectatorIndex
+    m[size].client.steamId = 9000
+    Admin = a[1]
+    if options.admin ~= false then ShineUsers[Admin.client] = { Group = "Mod" } end
+end
+local function Count(player, pattern)
+    local n = 0
+    for _, text in ipairs(TextsTo(player)) do if text:find(pattern, 1, true) then n = n + 1 end end
+    return n
+end
+local function U() return SSM.JoinPool_GetUneven() end
+local function Shown() return U() and U().shown end
+-- A held body on a team: a virtual client Saved Players knows about.
+local function Hold(player, owner, class)
+    player.client.virtual = true
+    local held = { player = player, owner = owner, class = class or "Fade" }
+    SSM.SavedPlayers_IsPlaceholder = function(client) return client == held.player.client and client.virtual end
+    SSM.SavedPlayers_HeldCount = function() return held.player.client.virtual and 1 or 0 end
+    SSM.SavedPlayers_OldestHeld = function(team)
+        if held.player.client.virtual and held.player.team == team then
+            return { owner = held.owner, name = "Juan", class = held.class }
+        end
+    end
+    return held
+end
+local function NoHold()
+    SSM.SavedPlayers_IsPlaceholder, SSM.SavedPlayers_HeldCount, SSM.SavedPlayers_OldestHeld = nil, nil, nil
+end
+
+-- Config.
+Reset()
+local cfg = Files["SSM_JoinPool.json"]
+check(cfg.UnevenFill == true and cfg.UnevenDelaySeconds == 5 and cfg.UnevenReadySeconds == 20 and cfg.UnevenRepeatSeconds == 30,
+    "config written with the uneven defaults")
+
+-- 7v8, the whole way: 5 s, three messages, 20 s, smallest gap, admin, !okq.
+Short(8)
+local near = NewPlayer("Near", kSpectatorIndex, 1000)
+local far = NewPlayer("Far", kSpectatorIndex, 2000)
+local lazy = NewPlayer("Lazy", kSpectatorIndex, 1000)
+Say(far, "!joinq"); Say(near, "!joinq"); Say(lazy, "!joinq")
+check(Has(near, "When a place opens up") and not Has(near, "keep the teams within"), "uneven sizes: !joinq promises no pair")
+Run(4.5)
+check(not U() and not Has(m[1], "Teams are 7v8"), "nothing before 5 s")
+Run(3)
+check(U() ~= nil, "fill starts after 5 s")
+check(Has(m[1], "Teams are 7v8. NS2 SUD is working on it: finding a player for Marines"), "everyone told the server is working on it")
+check(Has(Admin, "asked to approve who joins, with !okq") and not Has(m[1], "asked to approve"), "only admins told they approve")
+check(Has(near, "Marines need a player. Type !readyq within 20 seconds"), "queued players asked")
+check(not Has(m[8], "Type !readyq"), "a spectator who is not queued is not asked to ready")
+Say(far, "!readyq"); Say(near, "!readyq")
+check(Has(near, "You are ready"), "ready answered")
+Run(15)
+check(not Shown(), "no pick before the 20 s are over, even with everyone who wants in ready")
+Run(6)
+check(Shown() and Shown().name == "Near", "the ready player leaving the smallest gap is the pick, not the first in the queue")
+check(Has(Admin, "2 ready in the SUD Queue. Near is the closest elo match for Marines. Team average difference after joining: 0."), "admins see the pick and the gap after")
+check(Has(Admin, "Type !okq to approve") and not Has(m[1], "Type !okq"), "only admins get the !okq line")
+check(Has(near, "You are the closest match for Marines"), "the pick is told")
+check(#Joins == 0, "nobody joins before the approval")
+Run(10)
+check(Count(Admin, "Near is the closest") == 1, "admin line not repeated early")
+Run(21)
+check(Count(Admin, "Near is the closest") == 2, "admin line repeated every 30 s")
+check(#Joins == 0, "no answer: nobody joins")
+Say(m[2], "!okq")
+check(Has(m[2], "Only admins can approve") and #Joins == 0, "!okq from a player refused")
+local okqReply = Say(Admin, "!okq")
+check(okqReply == "", "!okq kept out of chat")
+check(near.team == kTeam1Index, "approved: the pick is on the short team")
+check(Joins[1].force == nil, "normal join, not forced")
+check(LockDuringJoin[1] == false and LockTeams.TeamLock == true, "lock lifted for the join only")
+check(Has(m[1], "Near joined Marines from the SUD Queue, approved by A1. Elo difference now: 0."), "everyone told who joined and who approved")
+check(#SSM.JoinPool_GetPool() == 2, "the others stay queued")
+Run(2)
+check(U() == nil and Has(far, "No player is needed now"), "teams even: the fill ends, asked players told")
+Say(Admin, "!okq")
+check(Has(Admin, "no join waiting for approval"), "!okq with nothing pending")
+
+-- Aliens short, MaxDifference does not apply, a pool of one.
+Short(8); m[8].team = kTeam1Index; a[8].team = kSpectatorIndex
+p1 = NewPlayer("Solo", kTeamReadyRoom, 5000)
+Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(21)
+check(Shown() and Shown().name == "Solo", "a pool of one is offered, whatever the gap")
+check(Has(Admin, "for Aliens. Team average difference after joining: +500 Aliens."), "gap after joining shown")
+Say(Admin, "!okq")
+check(p1.team == kTeam2Index, "and can be approved")
+
+-- Side offsets decide the pick.
+Short(8)
+p1 = NewPlayer("AlienMain", kSpectatorIndex, 1000, -400); p2 = NewPlayer("MarineMain", kSpectatorIndex, 700, 300)
+Say(p1, "!joinq"); Say(p2, "!joinq"); Run(7.5); Say(p1, "!readyq"); Say(p2, "!readyq"); Run(21)
+check(Shown() and Shown().name == "MarineMain", "the pick uses the skill for the short team")
+
+-- Any sizes and any gap, one at a time, the others still ready.
+for _, sizes in ipairs({ { 3, 4 }, { 5, 6 }, { 6, 7 }, { 6, 8 }, { 9, 10 } }) do
+    Short(sizes[2]); MaxPlayers = 30
+    for i = sizes[1] + 1, sizes[2] do m[i].team = kSpectatorIndex end
+    p1 = NewPlayer("P1", kSpectatorIndex, 1000); p2 = NewPlayer("P2", kSpectatorIndex, 1200)
+    Say(p1, "!joinq"); Say(p2, "!joinq"); Run(7.5); Say(p1, "!readyq"); Say(p2, "!readyq"); Run(21)
+    Say(Admin, "!okq")
+    check(p1.team == kTeam1Index and p2.team == kSpectatorIndex, sizes[1] .. "v" .. sizes[2] .. ": one joins")
+    if sizes[2] - sizes[1] == 2 then
+        Run(2)
+        check(Shown() and Shown().name == "P2", "still short: the next ready player is put to the admins without asking again")
+        check(Count(m[1], "is working on it") == 1, "everyone told once")
+        Say(Admin, "!okq")
+        check(p2.team == kTeam1Index, "second approved")
+    end
+end
+
+-- Not ready: never picked. Nobody ready: admins told once, bench asked at most every 30 s.
+Short(8)
+p1 = NewPlayer("Away", kSpectatorIndex, 1000)
+local watcher = NewPlayer("Watcher", kSpectatorIndex, 1000)
+Say(p1, "!joinq"); Run(28.5)
+check(not Shown() and #Joins == 0, "nobody ready: no pick")
+check(Count(Admin, "Nobody in the SUD Queue is ready") == 1, "admins told nobody is ready")
+check(Count(watcher, "Marines need a player. Press F4 or type !joinq") == 1, "bench asked to queue")
+check(not Has(p1, "Press F4 or type !joinq to join"), "queued players are not asked to queue")
+check(#SSM.JoinPool_GetPool() == 1, "not being ready does not drop anyone from the queue")
+Run(20)
+check(Count(watcher, "Marines need a player. Press F4") == 1, "bench not asked again within 30 s")
+Run(15)
+check(Count(watcher, "Marines need a player. Press F4") == 2, "bench asked again after 30 s")
+check(Count(Admin, "Nobody in the SUD Queue is ready") == 1, "admins told only once")
+check(Count(p1, "Type !readyq within 20") >= 2, "queued players asked again")
+Say(p1, "!readyq"); Run(1.5)
+check(Shown() and Shown().name == "Away", "late !readyq still counts")
+
+-- Empty queue, then someone queues: they get the whole 20 s.
+Short(8)
+watcher = NewPlayer("Watcher", kSpectatorIndex, 1000)
+Run(8)
+check(Has(watcher, "Press F4 or type !joinq") and Has(Admin, "Nobody in the SUD Queue"), "empty queue: bench and admins told")
+Run(30)
+Say(watcher, "!joinq"); Run(1.5); Say(watcher, "!readyq"); Run(10)
+check(not Shown(), "first to queue: 20 s from being asked")
+Run(11)
+check(Shown() ~= nil, "then picked")
+
+-- !readyq without queuing, and with F4JoinsQueue off.
+Short(8); Run(8)
+watcher = NewPlayer("Watcher", kSpectatorIndex, 1000)
+Say(watcher, "!readyq")
+check(Has(watcher, "Join the SUD Queue first"), "!readyq without queuing: told to queue")
+Short(8, { config = { F4JoinsQueue = false } })
+watcher = NewPlayer("Watcher", kSpectatorIndex, 1000)
+Run(8)
+check(Has(watcher, "Marines need a player. Type !joinq") and not Has(watcher, "Press F4"), "F4JoinsQueue false: only !joinq named")
+
+-- A closer player getting ready takes over the pick; the old one is told.
+Short(8)
+far = NewPlayer("Far", kSpectatorIndex, 1800)
+Say(far, "!joinq"); Run(7.5); Say(far, "!readyq"); Run(21)
+check(Shown().name == "Far", "Far is the pick")
+near = NewPlayer("Near", kSpectatorIndex, 1000)
+Say(near, "!joinq"); Run(1.5)
+check(Has(near, "Type !readyq within 20"), "late queuer asked too")
+Say(near, "!readyq")
+Say(Admin, "!okq")
+check(#Joins == 0 and Has(Admin, "That changed since it was shown"), "!okq on an outdated pick: shown again, nobody joins")
+check(Shown().name == "Near" and Has(far, "Another player is the closest match now"), "new pick, old one told")
+Say(Admin, "!okq")
+check(near.team == kTeam1Index and far.team == kSpectatorIndex, "second !okq lets the new pick in")
+
+-- Same pick, different gap: shown again.
+Short(8)
+p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(21)
+a[2].skill = 3000
+Say(Admin, "!okq")
+check(#Joins == 0 and Has(Admin, "after joining: +250 Aliens"), "gap changed since shown: shown again with the new gap")
+Say(Admin, "!okq")
+check(p1.team == kTeam1Index, "then approved")
+
+-- The pick leaves the queue or the server.
+Short(8)
+p1 = NewPlayer("P1", kSpectatorIndex, 1000); p2 = NewPlayer("P2", kSpectatorIndex, 1100)
+Say(p1, "!joinq"); Say(p2, "!joinq"); Run(7.5); Say(p1, "!readyq"); Say(p2, "!readyq"); Run(21)
+Say(p1, "!exitq"); Run(1.5)
+check(Shown() and Shown().name == "P2", "the pick left the queue: next closest")
+for i, p in ipairs(Players) do if p == p2 then table.remove(Players, i) break end end
+Run(1.5)
+check(not Shown(), "the pick left the server: no pick")
+Say(p1, "!joinq"); Run(25)
+check(not Shown(), "leaving and rejoining the queue: has to be ready again")
+
+Short(8)
+p1 = NewPlayer("P1", kSpectatorIndex, 1000); p2 = NewPlayer("P2", kSpectatorIndex, 1800)
+Say(p1, "!joinq"); Say(p2, "!joinq"); Run(7.5); Say(p1, "!readyq"); Say(p2, "!readyq"); Run(21)
+Say(p1, "!exitq"); Say(p1, "!joinq"); Run(1.5)
+check(Shown() and Shown().name == "P2", "left and rejoined while others wait: not ready until they say so again")
+
+-- Teams even out by themselves: over, and the 5 s start again.
+Short(8)
+p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(21)
+m[8].team = kTeam1Index; Run(1.5)
+check(U() == nil and Has(p1, "No player is needed now"), "teams even: over")
+Say(Admin, "!okq")
+check(#Joins == 0, "!okq after that does nothing")
+m[8].team = kSpectatorIndex; Run(3)
+check(U() == nil, "uneven again: 5 s from the start")
+Run(5)
+check(U() ~= nil and not U().ready[p1.client.steamId], "a new gap asks again")
+
+-- Short blips are ignored.
+Short(8); Run(3); m[8].team = kTeam1Index; Run(1.5); m[8].team = kSpectatorIndex; Run(4)
+check(U() == nil and not Has(m[1], "is working on it"), "uneven for less than 5 s at a time: nothing")
+
+-- The other side becomes the short one.
+Short(8); Run(8)
+m[8].team = kTeam1Index; a[8].team = kSpectatorIndex; Run(1.5)
+check(U() == nil, "the other team is short now: starts over")
+Run(7)
+check(U() and U().short == kTeam2Index, "and fills that one")
+
+-- Unlocked, round over, switched off, paused, Thunderdome, config off.
+local function Stops(label, change, undo)
+    Short(8)
+    p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+    Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(21)
+    check(Shown() ~= nil, label .. ": pick pending first")
+    change(); Run(1.5)
+    check(U() == nil, label .. ": the fill stops")
+    Say(Admin, "!okq")
+    check(#Joins == 0, label .. ": nobody joins")
+    undo()
+end
+Stops("teams unlocked", function() LockTeams.TeamLock = false end, function() LockTeams.TeamLock = true end)
+Stops("round over", function() Started = false end, function() Started = true end)
+Stops("sud_joinpool off", function() Hooks.Console_sud_joinpool(Admin.client, "off") end, function() end)
+Stops("paused", function() SSMPause_GetIsGamePaused = function() return true end end, function() SSMPause_GetIsGamePaused = nil end)
+Stops("pausing", function() SSMPause_GetIsGamePausing = function() return true end end, function() SSMPause_GetIsGamePausing = nil end)
+Stops("Thunderdome", function() Shared.GetThunderdomeEnabled = function() return true end end, function() Shared.GetThunderdomeEnabled = nil end)
+Stops("round reset", function() NS2Gamerules.ResetGame(Gamerules) end, function() end)
+Short(8, { config = { UnevenFill = false } })
+Run(30)
+check(U() == nil and not Has(m[1], "is working on it"), "UnevenFill false: off")
+
+-- A bot on a team, or a moment when a team cannot be read.
+Short(8); a[3].client.virtual = true; Run(10)
+check(U() == nil, "a bot on a team: no fill")
+Short(8); Run(8); a[3].client.virtual = true; Run(2)
+check(U() ~= nil, "a team unreadable for a moment: kept")
+Run(8)
+check(U() == nil, "for longer: stopped")
+
+-- No round-start wait for gaps, only for pairs.
+Reset(true); ShineUsers = {}; m, a = Teams(8); m[8].team = kSpectatorIndex
+Run(8)
+check(U() ~= nil, "no 30 s round-start wait for a gap")
+
+-- A pair waiting for !readyq when the teams go uneven is cancelled; both stay queued.
+Reset(); ShineUsers = {}; m, a = Teams(7); ShineUsers[a[1].client] = { Group = "Mod" }
+p1 = NewPlayer("P1", kSpectatorIndex, 1000); p2 = NewPlayer("P2", kSpectatorIndex, 1000)
+Say(p1, "!joinq"); Say(p2, "!joinq"); Run(1.5)
+check(SSM.JoinPool_GetProposal() ~= nil, "pair offered at 7v7")
+m[7].team = kSpectatorIndex; Run(8)
+check(SSM.JoinPool_GetProposal() == nil and Has(p1, "that pair is off") and #SSM.JoinPool_GetPool() == 2,
+    "teams went uneven: pair off, both still queued")
+check(Has(p1, "Type !readyq within 20 seconds"), "and asked for the gap")
+
+-- Who is an admin: any Shine group but the allow group; explicit access counts.
+Short(8, { admin = false })
+ShineUsers[a[2].client] = { Group = "TrustedPlayer" }; ShineUsers[a[3].client] = { Group = "SudAllow" }; Admins[a[4].client] = true
+p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(21)
+check(Has(a[2], "Type !okq") and Has(a[4], "Type !okq") and not Has(a[3], "Type !okq"), "TrustedPlayer and explicit access asked, SudAllow not")
+Say(a[3], "!okq")
+check(#Joins == 0 and Has(a[3], "Only admins"), "SudAllow cannot approve")
+Say(a[2], "!okq")
+check(p1.team == kTeam1Index, "TrustedPlayer can, from the other team")
+
+-- No admin online, nobody's body: the pick joins on their own.
+Short(8, { admin = false })
+p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(10)
+check(#Joins == 0, "no admin: still the 20 s")
+Run(12)
+check(p1.team == kTeam1Index and Has(m[1], "P1 joined Marines from the SUD Queue. Elo"), "no admin: the pick joins without approval")
+
+-- The last admin leaves while the pick waits.
+Short(8)
+p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(21)
+ShineUsers = {}; Run(1.5)
+check(p1.team == kTeam1Index, "last admin gone: the pick joins")
+
+-- A held body counts as the missing player: 8v8 on the team lists, 7v8 in people.
+Short(8); m[8].team = kTeam1Index
+local held = Hold(m[8], 9000, "Fade")
+p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+m[8].skill = 9000
+Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(21)
+check(Shown() and Shown().body and Shown().body.owner == 9000, "held body: the pick would take it over")
+check(Has(Admin, "Teams are 7v8") and Has(Admin, "They would take over [D/C] Juan (Fade)."), "admins are told whose body")
+check(Has(Admin, "Team average difference after joining: 0."), "the owner stays out of the averages")
+MaxPlayers = 16
+held.owner = 9001
+Say(Admin, "!okq")
+check(#Joins == 0 and Has(Admin, "That changed since it was shown"), "another body than the one shown: shown again")
+Say(Admin, "!okq")
+check(p1.team == kTeam1Index, "approved, without a free slot: the body's slot is used")
+NoHold()
+
+-- The owner comes back: over.
+Short(8); m[8].team = kTeam1Index; held = Hold(m[8], 9000)
+p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(21)
+check(Shown() ~= nil, "pick pending for a body")
+m[8].client.virtual = false; Run(1.5)
+check(U() == nil and #Joins == 0, "the owner is back: the fill ends")
+NoHold()
+
+-- No admin online and a body: nobody takes it; an admin arriving starts it.
+Short(8, { admin = false }); m[8].team = kTeam1Index; held = Hold(m[8], 9000)
+p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+Say(p1, "!joinq"); Run(60)
+check(#Joins == 0 and not Has(p1, "Type !readyq within"), "no admin and a body: nobody asked, nobody joins")
+check(Count(p1, "no admin is online") == 1, "queued players told why, once")
+ShineUsers[a[1].client] = { Group = "Mod" }; Run(1.5)
+check(Has(p1, "Type !readyq within 20") and Has(m[1], "is working on it"), "an admin arrives: it starts")
+Say(p1, "!readyq"); Run(21)
+check(Shown() ~= nil, "and the pick is shown")
+ShineUsers = {}; Run(3)
+check(#Joins == 0 and not Shown(), "the admin leaves: nobody takes the body")
+NoHold()
+
+-- Player slots: a spectator needs a free one, the ready room does not.
+Short(8); MaxPlayers = 15
+near = NewPlayer("Near", kSpectatorIndex, 1000)
+Say(near, "!joinq"); Run(7.5); Say(near, "!readyq"); Run(21)
+check(not Shown() and Has(Admin, "there is no free player slot"), "no free slot: admins told, no pick")
+local rr = NewPlayer("InReadyRoom", kTeamReadyRoom, 1500)
+Say(rr, "!joinq"); Run(1.5); Say(rr, "!readyq"); Run(1.5)
+check(Shown() and Shown().name == "InReadyRoom", "a ready-room player can still be picked")
+
+-- A held body elsewhere keeps its slot.
+Short(8); MaxPlayers = 16; NewPlayer("[D/C] Juan", kTeam2Index, 1000, 0, { virtual = true })
+held = Hold(Players[#Players], 9000)
+local oldTotal = Server.GetNumClientsTotal
+-- The engine may or may not count the placeholder: the slot is kept either way.
+Server.GetNumClientsTotal = function() return #Players - 1 end
+p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(21)
+check(not Shown(), "the other team's held body keeps its slot")
+MaxPlayers = 17; Run(1.5)
+check(Shown() and not Shown().body, "with a slot more: picked, no body to take over")
+Server.GetNumClientsTotal = oldTotal
+NoHold()
+
+-- Players the skill requirement holds are never picked or asked to queue.
+Short(8)
+p1 = NewPlayer("Kept", kSpectatorIndex, 1000)
+Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq")
+SSM.SkillRequirement_IsHeld = function(client) return client == p1.client end
+Run(21)
+check(not Shown(), "held by the skill requirement: never picked")
+Say(p1, "!exitq"); Notified = {}; Run(31)
+check(not Has(p1, "Press F4"), "nor asked to queue")
+
+-- A join that fails: told, not ready any more, the next one is shown.
+Short(8)
+near = NewPlayer("Near", kSpectatorIndex, 1000); far = NewPlayer("Far", kSpectatorIndex, 1500)
+Say(near, "!joinq"); Say(far, "!joinq"); Run(7.5); Say(near, "!readyq"); Say(far, "!readyq"); Run(21)
+Gamerules.failJoinTeam = kTeam1Index
+Say(Admin, "!okq")
+check(Has(near, "could not put you on the team") and Has(Admin, "could not put Near on the team"), "failed join: both told")
+check(LockTeams.TeamLock == true and near.team == kSpectatorIndex, "locked again, still a spectator")
+Gamerules.failJoinTeam = nil; Run(1.5)
+check(Shown() and Shown().name == "Far", "the next ready player is shown")
+
+-- 8v8: !joinq promises no pair, 7v7 does; the join is logged.
+local LogLines = {}
+local oldMessage = Shared.Message
+Shared.Message = function(t) LogLines[#LogLines + 1] = t end
+Reset(); m, a = Teams(8); MaxPlayers = 20
+p1 = NewPlayer("P1", kSpectatorIndex, 1000); Say(p1, "!joinq")
+check(Has(p1, "When a place opens up") and not Has(p1, "another player can join"), "8v8: no pair promised")
+check(LogLines[#LogLines]:find("P1 (1017) joined the pool with !joinq, 1 waiting, teams 8v8", 1, true), "joining the pool is logged")
+Reset(); m, a = Teams(7)
+p1 = NewPlayer("P1", kSpectatorIndex, 1000); Say(p1, "!joinq")
+check(Has(p1, "another player can join"), "7v7: the pair line as before")
+PressF4(NewPlayer("P2", kSpectatorIndex, 1000), false)
+check(LogLines[#LogLines]:find("joined the pool with F4, 2 waiting", 1, true), "F4 is logged as F4")
+Shared.Message = oldMessage
+
+-- Languages: no errors, right text.
+for _, lang in ipairs({ "es", "pt" }) do
+    Short(8)
+    p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+    Say(p1, "!lang " .. lang); Say(Admin, "!lang " .. lang); Say(m[1], "!lang " .. lang)
+    Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(21)
+    check(Has(Admin, lang == "es" and "Diferencia promedio entre equipos" or "Diferença média entre os times"), lang .. ": admin line")
+    Say(Admin, "!okq")
+    check(Has(m[1], lang == "es" and "con la aprobación de A1" or "com a aprovação de A1"), lang .. ": done line")
+end
+ShineUsers = {}
+
+-- Every new text exists in all three languages with the same placeholders.
+do
+    local f = io.open("source/lua/SSM/Strings.lua", "rb"); local src = f:read("*a"); f:close()
+    local texts = {}
+    for l, key, text in src:gmatch('\n(%a%a)%.([%w_]+) ?= ?"([^"\r\n]*)"') do
+        texts[key] = texts[key] or {}; texts[key][l] = text
+    end
+    local function Places(text) local out = {} for p in (text or "none"):gmatch("%%[%a%%]") do out[#out + 1] = p end return table.concat(out) end
+    local bad = {}
+    for key, t in pairs(texts) do
+        if key:find("^joinpool_uneven") or key:find("^joinpool_ok") or key == "joinpool_added_wait" or key == "cmd_okq" then
+            if not (t.en and t.es and t.pt) or Places(t.en) ~= Places(t.es) or Places(t.en) ~= Places(t.pt) then bad[#bad + 1] = key end
+        end
+    end
+    check(#bad == 0, "texts match in en, es and pt: " .. table.concat(bad, ", "))
+end
 
 print(string.format("%d passed, %d failed", passes, failures))
 if failures > 0 then os.exit(1) end

@@ -327,6 +327,13 @@ check(bleuBody.name == "[D/C] Bleu" and bleuBody.client.virtual and bleuBody.tea
 check(SaidToAll("Bleu disconnected. Join the Marines to take their place."), "everyone is told where to join")
 check(TeamCount(1) == 2, "the body still counts on its team")
 
+-- What the Join Pool reads for the uneven fill (v1.61a).
+local oldest = SSM.SavedPlayers_OldestHeld(1)
+check(oldest and oldest.owner == 2 and oldest.name == "Bleu" and oldest.class == "JetpackMarine", "OldestHeld: whose body and what it is")
+check(SSM.SavedPlayers_OldestHeld(2) == nil, "OldestHeld: none on the other team")
+check(SSM.SavedPlayers_HeldCount() == 1, "HeldCount")
+check(SSM.SavedPlayers_IsPlaceholder(bleuBody.client) and not SSM.SavedPlayers_IsPlaceholder(ana), "IsPlaceholder: the placeholder, not a person")
+
 -- The slot: the server is full (4 = 3 humans + the body), a spectator may only take the body.
 local leo = Connect(5, "Leo")
 check(leo.spectator, "Leo starts as a spectator")
@@ -342,6 +349,7 @@ Sent = {}
 leo.player.score, leo.player.kills, leo.player.skill = 1, 0, 1500
 local ok, now = Join(leo, 1)
 check(ok and now == bleuBody and leo.player == bleuBody, "joining the Marines takes over the body")
+check(SSM.SavedPlayers_OldestHeld(1) == nil and SSM.SavedPlayers_HeldCount() == 0, "taken over: nothing held any more")
 check(bleuBody.className == "JetpackMarine" and bleuBody.pres == 50, "the gear and resources stay with the body")
 check(bleuBody.name == "Leo" and bleuBody.score == 1 and bleuBody.skill == 1500, "the name and stats are Leo's")
 check(not leo.spectator, "Leo no longer holds a spectator slot")

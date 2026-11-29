@@ -104,6 +104,31 @@ local function OldestHeldOnTeam(teamNumber)
     return found
 end
 
+-- For the Join Pool's uneven fill (v1.61a).
+function SSM.SavedPlayers_HeldCount()
+    return HeldCount()
+end
+
+function SSM.SavedPlayers_IsPlaceholder(client)
+    for _, held in pairs(Held) do
+        if held.client == client then
+            return true
+        end
+    end
+    return false
+end
+
+-- The body a joiner of that team would take over, or nil: { owner, name, class }.
+function SSM.SavedPlayers_OldestHeld(teamNumber)
+    local ownerId = OldestHeldOnTeam(teamNumber)
+    local held = ownerId and Held[ownerId]
+    local body = held and held.client:GetControllingPlayer()
+    if not body then
+        return nil
+    end
+    return { owner = ownerId, name = held.name, class = body:GetClassName() }
+end
+
 local function GetHumanClient(player)
     local client = player and Server.GetOwner(player)
     if client and not client:GetIsVirtual() then

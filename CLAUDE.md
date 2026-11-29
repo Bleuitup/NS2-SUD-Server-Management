@@ -369,7 +369,8 @@ reset to GitHub's on 2026-11-21 at the author's request; Lockteams' `release/2.2
   commander at their commander skill for that team (`ScoringMixin:GetCommanderTeamSkill`). Joiners
   are fielders. The new average is `(team sum + joiner) / (size + 1)`.
 - **Only 6v6 and 7v7** (`TeamSizes`), both teams the same size. **Uneven teams are shelved:** they
-  usually mean a crash, and Saved Players holds the body, which a joiner would take over. Any
+  usually mean a crash, and Saved Players holds the body, which a joiner would take over (pairs
+  only; v1.61a fills uneven teams with an admin's approval, below). Any
   virtual client on a team (held body, bot) pauses the pool. Idea for later (author): a joiner
   could `!readyq` to take the crashed player's place and give it back when they return.
 - **Live rounds only** (game state Started): typing the commands shows the player is there. The
@@ -430,6 +431,39 @@ reset to GitHub's on 2026-11-21 at the author's request; Lockteams' `release/2.2
 - **Players see "SUD Queue"** (author, 2026-11-26, v1.5): every chat line, `!help` text and the
   Workshop description call it the SUD Queue in all three languages, matching the scoreboard and the
   flowchart. "Join pool" stays the code's and the docs' name.
+
+### Uneven fill (v1.61a; agreed 2026-11-26, settled by the author 2026-11-29)
+
+The case behind it: 8v8 pub, 2026-11-29, 7v8 after vicTTor left; Ktre could not get in until an
+admin ran `sh_unlockteamsv2`.
+
+- **Trigger:** one team short for more than `UnevenDelaySeconds` (5), any sizes, crashed or left.
+  Short is counted in people: held bodies are missing players and stay out of the averages
+  (`ReadTeam(..., true)`). A bot, or a team unreadable for 5 s, stops it.
+- **Messages at the start:** everyone ("NS2 SUD is working on it"), admins (they will approve),
+  queued players (`!readyq` within `UnevenReadySeconds`, 20, its own setting; pairs keep 30).
+- **Both queued and ready** to be picked (they could be AFK). Late queuers and late `!readyq`
+  count. Not being ready drops nobody from the pool. Leaving the pool clears ready.
+- **Pick:** smallest gap after joining, no `MaxDifference` (the pool may be one person), ties to
+  whoever waited longest. Admins see the resulting team average difference.
+- **`!okq`:** one admin, either team, `SSM.IsAdmin(client, "sud_joinpool")`, so TrustedPlayer yes
+  and SudAllow no. No deny command; no answer leaves the gap open, the line repeats every
+  `UnevenRepeatSeconds` (30). At `!okq` everything is recomputed: another pick, another body or
+  another gap than the one shown is shown again and needs a new `!okq`.
+- **Held body:** the join takes it over (Saved Players' own JoinTeam wrap). "They take
+  responsibility" (author), so it needs an admin. The approval names whose body and its class.
+- **No admin online:** the pick joins without approval; with a held body on the short team nobody
+  is asked and queued players are told why once. Teams can be locked with no admin online: the
+  8v8's Lockteams has `AutoLockOnStart` on and locks every round without looking for admins
+  (reported by the Server Administration session; code read in the 2.21 checkout).
+- **One at a time**; the others keep ready while the team stays short. Queue empty or nobody ready:
+  admins told once, the bench asked every 30 s.
+- **Stops:** even, unlocked, paused or pausing, round end, pool off, Thunderdome. A pair offer
+  pending when it starts is cancelled, both stay queued. No round-start wait.
+- **Slots:** `CanSeatOne` also counts held bodies itself, because whether the engine counts the
+  placeholder is not known. A takeover needs no free slot.
+- The owner returning after the fill: spectator and `sud_swap`. `!swapq` is for a later version.
+- `!joinq` / F4 at sizes with no pairing say "when a place opens up"; every pool join is logged.
 
 ### How it works
 
@@ -511,7 +545,7 @@ copy them into tracked files (author, 2026-11-27). Public text stays neutral; ne
   player per map: name, `#id`, country code, tier, `sud_allow #id`. Nothing tells the player
   their country.
 - Not on Thunderdome, not while the server has a password (`SSM.HasPassword`, from the pause).
-- **Map-load log line** (v1.6a, suggested by the Server Administration session, author's OK 2026-11-28): `[NS2 SUD] Skill Requirement: on: tier N and up play, N countries exempt, allow group X; ...` or `off (Enabled is false in SSM_SkillRequirement.json)`. From the config only; Thunderdome and the password are checked live, not logged.
+- **Map-load log line** (v1.61a, suggested by the Server Administration session, author's OK 2026-11-28): `[NS2 SUD] Skill Requirement: on: tier N and up play, N countries exempt, allow group X; ...` or `off (Enabled is false in SSM_SkillRequirement.json)`. From the config only; Thunderdome and the password are checked live, not logged.
 - `sud_allow` / `sud_disallow <#id|name|Steam ID>` (console, admins): `#id` via
   `Shine.GetClientByID`, names and numbers via `Shine:GetClient`, offline by NS2 ID or
   `STEAM_0`. Creates `AllowGroup` if missing (whitelist, immunity 0, `sud_allowed` only), user
@@ -529,7 +563,7 @@ copy them into tracked files (author, 2026-11-27). Public text stays neutral; ne
 
 ## Open threads (remind the author)
 
-- **v1.6a built 2026-11-28 on `fix/skill-log`**, not published: one server-log line at map load saying whether the Skill Requirement is on.
+- **v1.61a built 2026-11-29 on `feat/uneven-fill`** (on top of `fix/skill-log`, which was to be v1.6a and was never published), not published: the uneven fill, and one server-log line at map load saying whether the Skill Requirement is on. To see in game: a 7v8 filled with `!okq`, a takeover of a [D/C] body through it (the riskiest part), a full server, the line lengths, and `!readyq` / `!okq` next to tournamentmode.
 - **v1.6 published and tagged 2026-11-27** (merged into `main`; Workshop updated 13:20 by the page clock): the Skill Requirement and `SSM.IsAdmin`. The description section is the author's three bullets (no ip-api line, the author's choice; the README still explains the lookup). **On on the 8v8 since 2026-11-27 21:29 UTC** (Server Administration session, author's OK; only `Enabled` and `AllowedCountries` changed, backup `SSM_SkillRequirement.json.bak-20261127T212932Z`); the 6v6 is off. It logs no line at map load, unlike the pause and All Talk. To see in game: the ip-api answer, the admin menu buttons, `#id` and name lookups, `SaveUsers` on the live file, the welcome's line lengths, the "¿" in the chat font.
 - **v1.4 published and tagged 2026-11-26** (merged into `main`; the Workshop description has the
   All talk section): All Talk on at round end and map load. To see in game: Shine's line, that it
@@ -611,7 +645,7 @@ Parked or dropped (2026-11-16):
   - **Commander crash (v1.5, built on `feat/f4-queue`):** in public games (no pause) a disconnecting commander is not kept,
     so the chair/hive frees at once; they lose what they had (author: "absolutely"). Where the
     pause runs (Thunderdome, passworded) kept as now - assumed, confirm.
-  - **Uneven fill (v1.6):** teams short in people (held [D/C] = missing) for `UnevenDelaySeconds`
+  - **Uneven fill (built, v1.61a; the section under Join Pool is what was built, this is the older plan):** teams short in people (held [D/C] = missing) for `UnevenDelaySeconds`
     (5), any sizes, one at a time. Queue empty: bench told "press F4 or type !joinq" (always say
     F4). Else everyone queued gets `UnevenReadySeconds` (20) to `!readyq`, together; late
     queuers asked too. Nobody: admins told, bench reminded. Else pick = smallest elo gap after
@@ -648,13 +682,13 @@ Parked or dropped (2026-11-16):
   a map change, not after a restart, Thunderdome, the off switch), the round-start line, pause and
   resume with their chat lines, the per-team limit and round reset, pause on disconnect, and the
   game-chat fallback without Shine. Not the frozen world itself.
-- `lua test/joinpool.lua`: who is offered (sizes, held bodies, slots, limit and the far-apart rule), the gap maths with side offsets and commander skill, best pair and way round, the lines and the flash, `!ready`, the Lockteams requirement (missing, disabled, open), unlock mid-round (kept, paused, told once, pending pair cancelled) and re-lock, the Lockteams lift and restore, normal joins, the half-done undo, expiry, cancel on changed teams, the commands, round end, AFK shield, the admin switch, the round-start wait, Spanish, F4 (both hook orders, already in, every case where F4 stays as usual, other mods' moves, stale marks, ready room and team players, F4 joiners paired), the spectator hint (timing, who gets it, a new round, skipped while the pool cannot place anyone, the settings, Spanish). 142 checks.
+- `lua test/joinpool.lua`: who is offered (sizes, held bodies, slots, limit and the far-apart rule), the gap maths with side offsets and commander skill, best pair and way round, the lines and the flash, `!ready`, the Lockteams requirement (missing, disabled, open), unlock mid-round (kept, paused, told once, pending pair cancelled) and re-lock, the Lockteams lift and restore, normal joins, the half-done undo, expiry, cancel on changed teams, the commands, round end, AFK shield, the admin switch, the round-start wait, Spanish, F4 (both hook orders, already in, every case where F4 stays as usual, other mods' moves, stale marks, ready room and team players, F4 joiners paired), the spectator hint (timing, who gets it, a new round, skipped while the pool cannot place anyone, the settings, Spanish), the uneven fill (trigger, messages, pick, approval, re-check, bodies, no admin, slots, every way it stops, one at a time), the queue lines and log, texts matching in three languages. 279 checks.
 - `lua test/savedplayers.lua`: who is kept, the held slot, Lockteams, taking over by joining
   (gear stays, name and stats follow the person), reconnecting straight back in with Spectator On
   Connect leaving them alone, `sud_swap` (access, commander rule, names, swap back with stats),
   round reset, the off switch, dead players not kept and a held body that dies let go with its
   pres kept (v1.3c), one scoreboard entry per body and none left over, commanders only kept where
-  the pause is allowed or with `KeepCommandersInPublicGames` (v1.5). 71 checks. Not the engine hand-over
+  the pause is allowed or with `KeepCommandersInPublicGames` (v1.5), what the Join Pool reads (v1.61a). 76 checks. Not the engine hand-over
   itself.
 - `lua test/alltalk.lua`: on at map load and round end, Shine's line only when it changes, not
   saved, never turned off, an admin's off kept until the round ends, the plugin enabling late or
@@ -685,6 +719,6 @@ Dragon's NSL Mod is whitelisted and does the same, and Dragon is no longer aroun
 
 ## Versioning
 
-Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.6a: the Skill Requirement's map-load log line, built 2026-11-28, not released. Tag
+Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, built 2026-11-29, not released. Tag
 `vX.Y` (annotated, `"vX.Y - Workshop release"`) only after the author says the Workshop publish
 is live.
