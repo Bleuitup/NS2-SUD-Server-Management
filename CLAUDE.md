@@ -574,7 +574,7 @@ Buttons in the menu the scoreboard opens on a click (the game's `GUIHoverMenu`).
   "All pings"), so the commander's too. A voice mute does not hide pings ("Separate").
 - **Requests:** "mute ammo, meds, request orders etc and all commands that alert the commander
   somehow". Every voice id with "Request" in its name, so weld and alien healing too, which alert
-  nobody (my pick). A voice mute no longer stops requests either (my reading of "Separate").
+  nobody (my pick). A voice mute no longer stops requests either (author confirmed: "Yes, separate").
 - **Sud Allow by status**, admins and mods only: `NoAllowGroups` in `SSM_SkillRequirement.json`
   (`TrustedPlayer`) shuts those groups out of the button, the commands and the admin line about
   restricted players. Only where the requirement is `Enabled` (the 8v8), shown while the server has
@@ -612,7 +612,7 @@ Buttons in the menu the scoreboard opens on a click (the game's `GUIHoverMenu`).
 
 ## Open threads (remind the author)
 
-- **v1.62 built 2026-11-29 on `feat/player-menu`** (on top of `feat/uneven-fill`), not published: the Player Menu and `NoAllowGroups`. Blast to the Past needs its side for Mute pings to cover its pings.
+- **v1.62 built 2026-11-29 on `feat/player-menu`** (on top of `feat/uneven-fill`), not published: the Player Menu and `NoAllowGroups`. Blast to the Past v3.02 has its side for Mute pings (its session, 2026-11-29; built, not published, not checked from here). To test: both mods and a second player, since bots and oneself cannot be muted.
 
 - **v1.61a built 2026-11-29 on `feat/uneven-fill`** (on top of `fix/skill-log`, which was to be v1.6a and was never published), not published: the uneven fill, and one server-log line at map load saying whether the Skill Requirement is on. To see in game: a 7v8 filled with `!okq`, a takeover of a [D/C] body through it (the riskiest part), a full server, the line lengths, and `!readyq` / `!okq` next to tournamentmode.
 - **v1.6 published and tagged 2026-11-27** (merged into `main`; Workshop updated 13:20 by the page clock): the Skill Requirement and `SSM.IsAdmin`. The description section is the author's three bullets (no ip-api line, the author's choice; the README still explains the lookup). **On on the 8v8 since 2026-11-27 21:29 UTC** (Server Administration session, author's OK; only `Enabled` and `AllowedCountries` changed, backup `SSM_SkillRequirement.json.bak-20261127T212932Z`); the 6v6 is off. It logs no line at map load, unlike the pause and All Talk. To see in game: the ip-api answer, the admin menu buttons, `#id` and name lookups, `SaveUsers` on the live file, the welcome's line lengths, the "¿" in the chat font.
