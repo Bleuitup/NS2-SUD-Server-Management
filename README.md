@@ -379,9 +379,6 @@ they cannot go to the ready room, join a team or join the join pool. They can st
   **Remove Sud Allow** (Commands tab, NS2 SUD).
 - Shine's own `sh_setusergroup <player> SudAllow` works too.
 - From v1.62 the scoreboard's player menu has the button that fits the player (see Scoreboard menu).
-- From v1.62 Shine groups in `NoAllowGroups` (`TrustedPlayer`) cannot use `sud_allow` and
-  `sud_disallow` and do not get the line about restricted players, even with the permission. SSM's
-  other admin commands are still theirs.
 
 ### Server settings
 
@@ -395,7 +392,6 @@ they cannot go to the ready room, join a team or join the join pool. They can st
 | `UnknownCountryHoldSeconds` | `30` | how long a player waits for the country answer before being let through |
 | `HiveSkillGiveUpSeconds` | `60` | after this long with no Hive skill the line says to reconnect |
 | `AllowGroup` | `"SudAllow"` | the Shine group `sud_allow` uses |
-| `NoAllowGroups` | `["TrustedPlayer"]` | Shine groups that may not use `sud_allow` / `sud_disallow` (upper or lower case) |
 
 From v1.61a the server log has one line at map load saying whether it is on, with the tier, how many countries are on the list and the allow group.
 

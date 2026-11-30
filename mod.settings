@@ -100,7 +100,7 @@ Click a player on the scoreboard. These are on top of what the game already has 
 [*][b]Mute pings[/b] hides that player's pings, the commander's too
 [*][b]Mute requests[/b] silences that player's requests: medpack, ammo, orders, structures, welding, healing, mist, drifters and harvesters. When you command, you don't get their alerts either
 [*]Voice, text, pings and requests are muted separately, only for you, for 6 hours
-[*][b]Sud Allow[/b] and [b]Remove Sud Allow[/b] are there for admins on servers with a skill requirement
+[*][b]Sud Allow[/b] and [b]Remove Sud Allow[/b] are there for admins and trusted players on servers with a skill requirement
 [/list]
 
 The pause and the handling of disconnected players are ported from Dragon's NSL Mod.

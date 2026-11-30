@@ -575,9 +575,10 @@ Buttons in the menu the scoreboard opens on a click (the game's `GUIHoverMenu`).
 - **Requests:** "mute ammo, meds, request orders etc and all commands that alert the commander
   somehow". Every voice id with "Request" in its name, so weld and alien healing too, which alert
   nobody (my pick). A voice mute no longer stops requests either (author confirmed: "Yes, separate").
-- **Sud Allow by status**, admins and mods only: `NoAllowGroups` in `SSM_SkillRequirement.json`
-  (`TrustedPlayer`) shuts those groups out of the button, the commands and the admin line about
-  restricted players. Only where the requirement is `Enabled` (the 8v8), shown while the server has
+- **Sud Allow by status**, for everyone who can use `sud_allow`, the TrustedPlayer group included,
+  who also get the admin line about restricted players. The author first asked for admins and mods
+  only and changed it on 2026-11-30 ("better more players can access this to moderate"); the
+  `NoAllowGroups` setting built for that was removed before release. Only where the requirement is `Enabled` (the 8v8), shown while the server has
   a password too, not on Thunderdome.
 
 ### How it works
@@ -612,7 +613,7 @@ Buttons in the menu the scoreboard opens on a click (the game's `GUIHoverMenu`).
 
 ## Open threads (remind the author)
 
-- **v1.62 built 2026-11-29 on `feat/player-menu`** (on top of `feat/uneven-fill`), not published: the Player Menu and `NoAllowGroups`. Blast to the Past v3.02 has its side for Mute pings (its session, 2026-11-29; built, not published, not checked from here). To test: both mods and a second player, since bots and oneself cannot be muted.
+- **v1.62 built 2026-11-29 on `feat/player-menu`** (on top of `feat/uneven-fill`), not published: the Player Menu. Blast to the Past v3.02 has its side for Mute pings (its session, 2026-11-29; built, not published, not checked from here). To test: both mods and a second player, since bots and oneself cannot be muted.
 
 - **v1.61a built 2026-11-29 on `feat/uneven-fill`** (on top of `fix/skill-log`, which was to be v1.6a and was never published), not published: the uneven fill, and one server-log line at map load saying whether the Skill Requirement is on. To see in game: a 7v8 filled with `!okq`, a takeover of a [D/C] body through it (the riskiest part), a full server, the line lengths, and `!readyq` / `!okq` next to tournamentmode.
 - **v1.6 published and tagged 2026-11-27** (merged into `main`; Workshop updated 13:20 by the page clock): the Skill Requirement and `SSM.IsAdmin`. The description section is the author's three bullets (no ip-api line, the author's choice; the README still explains the lookup). **On on the 8v8 since 2026-11-27 21:29 UTC** (Server Administration session, author's OK; only `Enabled` and `AllowedCountries` changed, backup `SSM_SkillRequirement.json.bak-20261127T212932Z`); the 6v6 is off. It logs no line at map load, unlike the pause and All Talk. To see in game: the ip-api answer, the admin menu buttons, `#id` and name lookups, `SaveUsers` on the live file, the welcome's line lengths, the "¿" in the chat font.
@@ -749,8 +750,8 @@ Parked or dropped (2026-11-16):
   loading, the ready-room move, the country lookup (request, allowed, other, no lookup for T4,
   exempt or LAN, retries, the 30 s let-through), the messages and their once-only memory across a
   map change, admin lines, `SSM.IsAdmin`, `sud_allow` / `sud_disallow` (every case), Spanish, the
-  SUD Queue refusal and reminder, the map-load log line, `NoAllowGroups` and the scoreboard button's
-  status (v1.62). 131 checks.
+  SUD Queue refusal and reminder, the map-load log line, TrustedPlayer's access and the scoreboard button's
+  status (v1.62). 128 checks.
 - `lua test/playermenu.lua`: who gets a request (mutes, voice mutes, gags, errors, disconnects, the
   cap), whose ping is announced, the client's mutes (file, 6 h, telling the server), the ping shown,
   the shouts skipped, the menu's buttons next to other mods', Sud Allow by status, languages. 115 checks.
@@ -774,6 +775,6 @@ Dragon's NSL Mod is whitelisted and does the same, and Dragon is no longer aroun
 
 ## Versioning
 
-Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, built 2026-11-29, not released; v1.62 (the author's number): the Player Menu and `NoAllowGroups`, built 2026-11-29, not released). Tag
+Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, built 2026-11-29, not released; v1.62 (the author's number): the Player Menu, built 2026-11-29, not released). Tag
 `vX.Y` (annotated, `"vX.Y - Workshop release"`) only after the author says the Workshop publish
 is live.

@@ -39,10 +39,7 @@ local kDefaultConfig = {
     UnknownCountryHoldSeconds = 30,
     HiveSkillGiveUpSeconds = 60,
     -- The Shine group sud_allow puts players in (created when missing).
-    AllowGroup = "SudAllow",
-    -- Shine groups that may not use sud_allow / sud_disallow, although SSM's other admin commands
-    -- are theirs (author, 2026-11-29: admins and mods only).
-    NoAllowGroups = { "TrustedPlayer" }
+    AllowGroup = "SudAllow"
 }
 local kStateFile = "SSM_SkillRequirementState.json"
 local kRememberSeconds = 12 * 60 * 60
@@ -93,20 +90,6 @@ local function AllowGroup()
     return type(Config.AllowGroup) == "string" and Config.AllowGroup ~= "" and Config.AllowGroup or "SudAllow"
 end
 SSM.AllowGroup = AllowGroup()
-
-local NoAllowGroups = {}
-for _, group in ipairs(type(Config.NoAllowGroups) == "table" and Config.NoAllowGroups or {}) do
-    NoAllowGroups[string.lower(tostring(group))] = true
-end
-
--- Who may use sud_allow and sud_disallow.
-local function CanAllow(client)
-    local user = client and Shine and Shine.GetUserData and Shine:GetUserData(client)
-    if user and user.Group and NoAllowGroups[string.lower(tostring(user.Group))] then
-        return false
-    end
-    return SSM.IsAdmin(client, "sud_allow")
-end
 
 local function MinTier()
     return math.max(1, math.min(7, math.floor(tonumber(Config.MinTier) or 4)))
@@ -355,7 +338,7 @@ local function TellAdmins(client, tier, country)
     local target = id and ("#" .. id) or tostring(client:GetUserId())
     Server.ForAllPlayers(function(other)
         local admin = Server.GetOwner(other)
-        if admin and admin ~= client and SteamIdOf(admin) and CanAllow(admin) then
+        if admin and admin ~= client and SteamIdOf(admin) and SSM.IsAdmin(admin) then
             local language = SSM.LanguageOf(admin)
             if country and country ~= "" then
                 SSM.Notify(admin, SSM.Text(language, "skill_admin_country", name, target, country, tier, target))
@@ -480,7 +463,7 @@ local function SendAllowStatus(now)
             local list = user.Group == group and allowed or other
             list[#list + 1] = client:GetId()
         end
-        if CanAllow(client) then
+        if SSM.IsAdmin(client, "sud_allow") then
             admins[#admins + 1] = client
         end
     end)
@@ -580,7 +563,7 @@ local function EnsureGroup(group)
 end
 
 local function OnAllow(caller, ...)
-    if caller and not CanAllow(caller) then
+    if caller and not SSM.IsAdmin(caller, "sud_allow") then
         Reply(caller, "allow_no_access")
         return
     end
@@ -618,7 +601,7 @@ local function OnAllow(caller, ...)
 end
 
 local function OnDisallow(caller, ...)
-    if caller and not CanAllow(caller) then
+    if caller and not SSM.IsAdmin(caller, "sud_allow") then
         Reply(caller, "allow_no_access")
         return
     end

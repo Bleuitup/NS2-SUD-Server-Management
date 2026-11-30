@@ -589,32 +589,21 @@ Logged = {}
 Reset({ Enabled = true, MinTier = 3, AllowGroup = "Friends" })
 check(LoggedHas("on: tier 3 and up play, 0 countries exempt, allow group Friends"), "map load line follows the settings")
 
--- Admins and mods only: groups in NoAllowGroups cannot use sud_allow (v1.62).
+-- TrustedPlayer moderates too (author, 2026-11-30); the allow group does not.
 Reset(kOn)
-check(Files["SSM_SkillRequirement.json"].NoAllowGroups[1] == "TrustedPlayer", "config: NoAllowGroups TrustedPlayer by default")
-super = NewPlayer("Super", kTeam1Index, 3000)
 trusted = NewPlayer("Trusted", kTeam1Index, 3000)
 member = NewPlayer("Member", kTeam1Index, 3000)
-Shine.UserData.Users[tostring(super.client.steamId)] = { Group = "Mod" }
-Shine.UserData.Users[tostring(trusted.client.steamId)] = { Group = "trustedplayer" }
+Shine.UserData.Users[tostring(trusted.client.steamId)] = { Group = "TrustedPlayer" }
 Shine.UserData.Users[tostring(member.client.steamId)] = { Group = "SudAllow" }
 low = NewPlayer("Pepe Low", kSpectatorIndex, 500)
-Console("sud_allow", trusted, "#4")
-check(Has(trusted, "Only admins can use sud_allow") and not Shine.UserData.Users[tostring(low.client.steamId)], "TrustedPlayer cannot sud_allow (any case)")
-Access[trusted.client] = { sud_allow = true }
-Console("sud_disallow", trusted, "#3")
-check(Shine.UserData.Users[tostring(member.client.steamId)] ~= nil, "nor sud_disallow, even with the permission")
-check(SSM.IsAdmin(trusted.client) == true, "TrustedPlayer keeps SSM's other admin commands")
 Run(2)
-check(Has(super, "Pepe Low") and not Has(trusted, "Pepe Low"), "only those who can use sud_allow are told about restricted players")
-Console("sud_allow", super, "#4")
-check(Shine.UserData.Users[tostring(low.client.steamId)].Group == "SudAllow", "another group's admin can")
-Reset({ Enabled = true, NoAllowGroups = {} })
-trusted = NewPlayer("Trusted", kTeam1Index, 3000)
-Shine.UserData.Users[tostring(trusted.client.steamId)] = { Group = "TrustedPlayer" }
-low = NewPlayer("Pepe Low", kSpectatorIndex, 500)
-Console("sud_allow", trusted, "#2")
-check(Shine.UserData.Users[tostring(low.client.steamId)] ~= nil, "NoAllowGroups empty: TrustedPlayer can, as in v1.6")
+check(Has(trusted, "Pepe Low") and not Has(member, "Pepe Low"), "TrustedPlayer is told about restricted players, the allow group is not")
+Console("sud_allow", member, "#3")
+check(not Shine.UserData.Users[tostring(low.client.steamId)], "the allow group cannot sud_allow")
+Console("sud_allow", trusted, "#3")
+check((Shine.UserData.Users[tostring(low.client.steamId)] or {}).Group == "SudAllow", "TrustedPlayer can sud_allow")
+Console("sud_disallow", trusted, "#3")
+check(not Shine.UserData.Users[tostring(low.client.steamId)], "TrustedPlayer can sud_disallow")
 
 -- The scoreboard button's status (v1.62).
 local StatusSent
@@ -635,25 +624,26 @@ local function StatusPlayers(config)
 end
 StatusPlayers(kOn)
 Run(1.5)
-check(#StatusSent == 1 and StatusSent[1].client == super.client, "status: only to who may use sud_allow")
+check(#StatusSent == 2 and StatusSent[1].client == super.client and StatusSent[2].client == trusted.client, "status: only to who may use sud_allow, TrustedPlayer included")
 check(StatusSent[1].message.allowed == "3" and StatusSent[1].message.other == "1,2", "status: the allow group, and the other groups")
 Run(2)
-check(#StatusSent == 1, "status: not repeated at once")
+check(#StatusSent == 2, "status: not repeated at once")
 Console("sud_allow", super, "#4")
 Run(1.5)
-check(#StatusSent == 2 and StatusSent[2].message.allowed == "3,4", "status: sent again when it changes")
+check(#StatusSent == 4 and StatusSent[4].message.allowed == "3,4", "status: sent again when it changes")
 Run(6)
-check(#StatusSent == 3, "status: repeated every few seconds")
+check(#StatusSent == 6, "status: repeated every few seconds")
 Password = true
 Run(6)
-check(#StatusSent == 4, "status: also while the server has a password")
+check(#StatusSent == 8, "status: also while the server has a password")
 Thunderdome = true
 Run(10)
-check(#StatusSent == 4, "status: not on Thunderdome")
+check(#StatusSent == 8, "status: not on Thunderdome")
 Thunderdome, Password = false, false
 Shine.UserData.Users[tostring(super.client.steamId)] = nil
+Shine.UserData.Users[tostring(trusted.client.steamId)] = nil
 Run(10)
-check(#StatusSent == 4, "status: stops when they are no longer an admin")
+check(#StatusSent == 8, "status: stops when they are no longer an admin")
 StatusPlayers({ Enabled = false })
 Run(10)
 check(#StatusSent == 0, "status: nothing where the requirement is off (the 6v6)")
