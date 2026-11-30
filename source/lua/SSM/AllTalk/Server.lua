@@ -4,9 +4,10 @@
 -- each other between rounds.
 --
 -- Rules (the author's picks, 2026-11-25):
---   * On when a round ends, and when a map loads, if it is off.
---   * Never turned off by the mod: an admin does that with !alltalk. So once a round has ended,
---     all talk stays on until someone turns it off.
+--   * On when the game sends everyone to the ready room after a round, and when a map loads, if it
+--     is off. Until v1.7 it was on as soon as the round ended, which the author found too soon.
+--   * Only turned off by the mod when Auto Shuffle has shuffled the teams (v1.7). Otherwise an
+--     admin does that with !alltalk.
 --   * Not on Thunderdome: Thunderdome games are set up by their lobby.
 --   * Needs Shine with its basecommands plugin (where all talk lives). Without it nothing happens.
 --
@@ -78,13 +79,43 @@ local function SafeTurnOn(reason)
     return result
 end
 
--- Round end.
-local oldEndGame
-oldEndGame = Class_ReplaceMethod("NS2Gamerules", "EndGame", function(self, ...)
-    local result = { oldEndGame(self, ...) }
-    SafeTurnOn("round ended")
+-- After a round: the game calls this every tick, and some seconds after the win (later with the
+-- concede scene) it moves everyone to the ready room and resets the round.
+local function IsRoundOver(gamerules)
+    local state = gamerules:GetGameState()
+    return state == kGameState.Team1Won or state == kGameState.Team2Won or state == kGameState.Draw
+end
+
+local oldUpdateToReadyRoom
+oldUpdateToReadyRoom = Class_ReplaceMethod("NS2Gamerules", "UpdateToReadyRoom", function(self, ...)
+    local wasOver = IsRoundOver(self)
+    local result = { oldUpdateToReadyRoom(self, ...) }
+    if wasOver and not IsRoundOver(self) then
+        SafeTurnOn("back in the ready room")
+    end
     return (table.unpack or unpack)(result)
 end)
+
+-- For Auto Shuffle: off until the next of the moments above. Shine says so when it was on.
+function SSM.AllTalkOff(reason)
+    if not settings.Enabled or GetIsThunderdome() then
+        return
+    end
+    local ok, err = pcall(function()
+        local plugin = GetPlugin()
+        if not plugin or not plugin:IsAllTalkEnabled("AllTalk") then
+            return
+        end
+        plugin:SetAllTalkEnabled("AllTalk", false, true)
+        if plugin.NotifyAllTalkState then
+            plugin:NotifyAllTalkState("AllTalk", false)
+        end
+        Log("off (" .. reason .. ")")
+    end)
+    if not ok then
+        Log("error: " .. tostring(err))
+    end
+end
 
 -- Map load: once Shine's plugin is there, or give up after kMapLoadWaitSeconds.
 local mapLoadStart
@@ -111,5 +142,5 @@ Event.Hook("UpdateServer", function()
     end
 end)
 
-Log(settings.Enabled and "on at round end and map load (Shine), not on Thunderdome"
+Log(settings.Enabled and "on back in the ready room after a round and at map load (Shine), not on Thunderdome"
     or ("switched off in " .. kSettingsFile))

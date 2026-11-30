@@ -327,10 +327,11 @@ whether someone crashed or left:
 Turns on Shine's all talk (the same switch as `!alltalk` and `sh_alltalk`) so everyone can hear
 each other between rounds.
 
-- On when a round ends, and when a map loads, if it is off. Shine shows its usual "all talk
-  enabled" line.
-- Never turned off by the mod: an admin turns it off with `!alltalk`. Once a round has ended it
-  stays on until someone does.
+- On when the game sends everyone to the ready room after a round, and when a map loads, if it is
+  off. Shine shows its usual "all talk enabled" line. Before v1.7 it went on as soon as the round
+  ended.
+- The mod only turns it off after shuffling the teams (see Team shuffle). Otherwise it stays on until
+  an admin turns it off with `!alltalk`.
 - Not saved to Shine's config file, so Shine's own `AllTalk` setting stays as the admin set it.
   Shine reloads that on a map change, which is why the map load turns it back on.
 - Not on Thunderdome games. Needs Shine with its `basecommands` plugin; without it nothing
@@ -343,6 +344,39 @@ each other between rounds.
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `Enabled` | `true` | `false`: the mod never touches all talk |
+
+## Team shuffle
+
+New in v1.7, off unless a server turns it on. Before a round, once both teams have a commander, the
+teams are shuffled with Shine's shuffle plugin (`voterandom` or `voterandomv2`).
+
+- Everyone gets a line in their `!lang` language when the 10 seconds start. Bots in a chair do not
+  count as commanders.
+- A commander leaving the chair cancels it; it starts over once both chairs are taken again.
+- At the end it runs what Shine runs when a shuffle vote passes: the shuffle plugin's own pregame
+  settings, chat lines, team swap blocking and vote cooldown. Votes already cast are cleared. If
+  `AutoShuffleAtRoundStart` is on, where a passed vote would only switch that off, the teams are
+  shuffled as `sh_enablerandom` does.
+- Then Shine's all talk is turned off, unless `SSM_AllTalk.json` has `Enabled` off. Shine's pregame
+  and local all talk are separate and not touched.
+- Once per round. A round that is reset and replayed keeps its teams.
+- It needs as many players as a shuffle vote does, but does not care how close the teams already are.
+- If the teams are shuffled while the counter runs (a vote or an admin), it does not shuffle again but
+  still turns all talk off.
+- `!noshuffle` while the counter runs cancels it for that round and leaves all talk on. Admins as for
+  SSM's other commands, or the `sud_noshuffle` permission.
+- Not on Thunderdome games and not while the server has a password.
+- **It does not hold the round.** The game alone starts its countdown 3 seconds after both chairs are
+  taken, which drops the counter. Shine's `tournamentmode` or `pregame` has to wait longer than that.
+
+### Server settings
+
+`SSM_AutoShuffle.json` in the server's config folder, created on first run:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `Enabled` | `false` | `true` turns the shuffle on for this server |
+| `Seconds` | `10` | from both chairs being taken to the shuffle |
 
 ## Skill requirement
 

@@ -1,0 +1,315 @@
+-- Logic test for Auto Shuffle, run outside the game against the real mod files:
+--   lua test/autoshuffle.lua        (from the repo root)
+--
+-- Stubs the game state, players, the password, Shine's shuffle plugin and all talk. Proves when the
+-- counter starts, stops and starts over, what it runs when it ends, once per round, !noshuffle, and
+-- everything that keeps it off. It says nothing about Shine's shuffle itself or about whether the
+-- server's ready-up holds the round long enough, which only a server shows.
+
+local failures, passes = 0, 0
+local function check(condition, label)
+    if condition then
+        passes = passes + 1
+    else
+        failures = failures + 1
+        print("FAIL: " .. label)
+    end
+end
+
+kTeam1Index, kTeam2Index, kTeamReadyRoom, kSpectatorIndex = 1, 2, 0, 3
+kGameState = { NotStarted = 1, WarmUp = 2, PreGame = 3, Countdown = 4, Started = 5, Team1Won = 6, Team2Won = 7, Draw = 8 }
+
+local Now, State, Password, Thunderdome = 0, 1, false, false
+local Files, Hooks, Commands, Listed, Logged = {}, {}, {}, {}, {}
+local Players, Admins, Languages = {}, {}, {}
+local Plugin, PluginName, PluginEnabled
+local AllTalkOffs, ShineMissing
+
+function LoadConfigFile(name, default)
+    if Files[name] == nil then Files[name] = default end
+    return Files[name]
+end
+Shared = {
+    GetTime = function() return Now end,
+    GetThunderdomeEnabled = function() return Thunderdome end,
+    Message = function(text) Logged[#Logged + 1] = text end
+}
+Server = {
+    ForAllPlayers = function(fn) for _, p in ipairs(Players) do fn(p) end end,
+    GetOwner = function(p) return p.client end
+}
+function GetGamerules()
+    return { GetGameState = function() return State end }
+end
+
+local function Add(name, team, comm, virtual)
+    local p = { name = name, team = team, comm = comm, lines = {} }
+    p.GetName = function() return name end
+    p.GetTeamNumber = function() return p.team end
+    p.isa = function(_, class) return class == "Commander" and p.comm == true end
+    p.client = { GetIsVirtual = function() return virtual == true end, GetControllingPlayer = function() return p end, player = p }
+    Players[#Players + 1] = p
+    return p
+end
+
+local function NewPlugin()
+    local plugin
+    plugin = {
+        Config = { AutoShuffleAtRoundStart = false, VoteCooldownInMinutes = 1 },
+        ShufflePolicy = { INSTANT = "INSTANT" },
+        instant = 0, applied = 0, resets = 0, NextVote = 0, count = 12,
+        GetPlayerCountForVote = function(self) return self.count end,
+        GetCurrentVoteConstraints = function() return { MinPlayers = 10 } end,
+        ApplyRandomSettings = function(self)
+            if self.fails then error("boom") end
+            self.resetsFirst = self.resets == 1
+            self.applied = self.applied + 1
+            self.LastShuffleTime = Now
+        end,
+        Vote = { Reset = function() plugin.resets = plugin.resets + 1 end }
+    }
+    plugin.ShufflePolicyActions = { INSTANT = function(self) self.instant = self.instant + 1; self.LastShuffleTime = Now end }
+    return plugin
+end
+
+local comm1, comm2, pub, bot
+local function Reset(config)
+    Now, State, Password, Thunderdome, ShineMissing = 1000, kGameState.NotStarted, false, false, false
+    Files = { ["SSM_AutoShuffle.json"] = config }
+    Hooks, Commands, Listed, Logged, Players, Admins, Languages = {}, {}, {}, {}, {}, {}, {}
+    AllTalkOffs = 0
+    Plugin, PluginName, PluginEnabled = NewPlugin(), "voterandom", true
+    Event = { Hook = function(name, fn) Hooks[name] = fn end }
+    SSM = {
+        Strings = { en = {}, es = {}, pt = {} },
+        AddChatCommand = function(word, fn) Commands[word] = fn end,
+        ListCommand = function(usage, key) Listed[usage] = key end,
+        IsAdmin = function(client, access) return Admins[client] == true and access == "sud_noshuffle" end,
+        LanguageOf = function(client) return Languages[client] or "en" end,
+        Notify = function(client, text) table.insert(client.player.lines, text) end,
+        Text = function(language, key, ...)
+            return string.format(SSM.Strings[language][key] or error("no text " .. language .. "." .. key), ...)
+        end,
+        HasPassword = function() return Password end,
+        AllTalkOff = function() AllTalkOffs = AllTalkOffs + 1 end
+    }
+    dofile("source/lua/SSM/Strings.lua")
+    Shine = { IsExtensionEnabled = function(_, name)
+        if name == PluginName and not ShineMissing then return PluginEnabled, Plugin end
+        return false
+    end }
+    comm1 = Add("Comm1", 1, false)
+    comm2 = Add("Comm2", 2, false)
+    pub = Add("Pub", 1, false)
+    bot = Add("Bot", 2, false, true)
+    dofile("source/lua/SSM/AutoShuffle/Server.lua")
+end
+
+local function Run(duration)
+    local stop = Now + duration
+    while Now < stop - 0.001 do
+        Now = Now + 0.25
+        if Hooks.UpdateServer then Hooks.UpdateServer() end
+    end
+end
+local function Has(p, text)
+    for _, line in ipairs(p.lines) do if line:find(text, 1, true) then return true end end
+    return false
+end
+local function Count(p, text)
+    local n = 0
+    for _, line in ipairs(p.lines) do if line:find(text, 1, true) then n = n + 1 end end
+    return n
+end
+local function Seat() comm1.comm, comm2.comm = true, true end
+local function Shuffles() return Plugin.applied + Plugin.instant end
+local kOn = { Enabled = true, Seconds = 10 }
+local kStart = "Teams will be shuffled in 10 seconds"
+
+-- Off by default.
+Reset(nil)
+check(Files["SSM_AutoShuffle.json"].Enabled == false and Files["SSM_AutoShuffle.json"].Seconds == 10, "config: off, 10 seconds")
+Seat(); Run(30)
+check(Shuffles() == 0 and #pub.lines == 0 and not Commands.noshuffle and not Listed["!noshuffle"], "off: nothing, not even the command")
+check(Logged[1]:find("off (Enabled in SSM_AutoShuffle.json)", 1, true), "off: the log says so")
+
+-- The normal case.
+Reset(kOn)
+check(Logged[1]:find("on: 10 seconds", 1, true), "on: the log says so")
+Run(20)
+check(#pub.lines == 0, "no commanders: nothing")
+comm1.comm = true; Run(20)
+check(#pub.lines == 0, "one commander: nothing")
+comm1.comm, comm2.comm = false, true; Run(20)
+check(#pub.lines == 0, "only the other one: nothing")
+comm1.comm = true
+local spec = Add("Spec", kSpectatorIndex); local room = Add("Room", kTeamReadyRoom)
+Run(0.25)
+check(Has(pub, kStart) and Has(comm1, kStart) and Has(spec, kStart) and Has(room, kStart), "both seated: everyone is told")
+check(#bot.lines == 0, "bots are not")
+Run(9.5)
+check(Shuffles() == 0 and AllTalkOffs == 0, "nothing before 10 seconds")
+Run(0.5)
+check(Plugin.applied == 1 and Plugin.instant == 0, "after 10 seconds: what a passed vote runs")
+check(Plugin.resetsFirst, "pending votes cleared first")
+check(AllTalkOffs == 1, "then all talk off")
+Run(60)
+check(Shuffles() == 1 and Count(pub, kStart) == 1 and AllTalkOffs == 1, "once")
+comm1.comm = false; Run(5); comm1.comm = true; Run(30)
+check(Shuffles() == 1 and #pub.lines == 1, "later chair changes: nothing")
+
+-- Once per round: the next round is shuffled, a reset one is not.
+State = kGameState.Countdown; Run(6); State = kGameState.Started; Run(600)
+State = kGameState.NotStarted; Run(30)
+check(Shuffles() == 1, "a round reset and replayed is not shuffled")
+State = kGameState.Started; Run(60)
+for i, state in ipairs({ kGameState.Team1Won, kGameState.Team2Won, kGameState.Draw }) do
+    State = state; Run(8)
+    comm1.comm, comm2.comm = false, false
+    State = kGameState.NotStarted; Run(5)
+    Seat(); Run(11)
+    check(Shuffles() == 1 + i, "the next round is shuffled, after state " .. state)
+    State = kGameState.Started; Run(60)
+end
+-- Chairs still reported taken in the end screen: nothing until the pregame.
+State = kGameState.Team1Won; Run(30)
+check(Shuffles() == 4, "not in the end screen")
+
+-- The states it runs in.
+for name, state in pairs(kGameState) do
+    Reset(kOn); State = state; Seat(); Run(12)
+    local pregame = name == "NotStarted" or name == "WarmUp" or name == "PreGame"
+    check((Shuffles() == 1) == pregame, "state " .. name)
+end
+Reset(kOn); Seat(); Run(5); State = kGameState.PreGame; Run(6)
+check(Shuffles() == 1 and Count(pub, kStart) == 1, "going from one pregame state to another keeps the counter")
+
+-- The round starting first.
+Reset(kOn); Seat(); Run(5); State = kGameState.Countdown; Run(6)
+check(Shuffles() == 0 and AllTalkOffs == 0 and #pub.lines == 1, "the round's countdown drops it quietly")
+State = kGameState.NotStarted; Run(30)
+check(Shuffles() == 0, "and that round is not shuffled after a reset either")
+
+State = kGameState.Started; Run(60); State = kGameState.Team1Won; Run(8); State = kGameState.NotStarted; Run(9)
+check(Shuffles() == 0 and Count(pub, kStart) == 2, "the next round gets a counter of its own")
+Run(2)
+check(Shuffles() == 1, "and its shuffle")
+
+-- A commander leaves.
+Reset(kOn); Seat(); Run(5); comm2.comm = false; Run(0.25)
+check(Has(pub, "A commander left the chair"), "commander leaves: everyone is told")
+Run(30)
+check(Shuffles() == 0 and Count(pub, "left the chair") == 1 and AllTalkOffs == 0, "and nothing is shuffled")
+comm2.comm = true; Run(9)
+check(Shuffles() == 0 and Count(pub, kStart) == 2, "it starts over")
+Run(2)
+check(Shuffles() == 1, "for the full time")
+Reset(kOn); Seat(); Run(5)
+table.remove(Players, 2); Run(0.5)
+check(Has(pub, "left the chair"), "a commander disconnecting counts")
+Reset(kOn); Seat(); Run(9.75); comm1.comm = false; Run(0.75)
+check(Shuffles() == 0, "leaving in the last moment counts")
+
+-- Bots in the chair.
+Reset(kOn); comm1.comm, bot.comm = true, true; Run(30)
+check(Shuffles() == 0 and #pub.lines == 0, "a bot commander does not count")
+
+-- Minimum players.
+Reset(kOn); Plugin.count = 9; Seat(); Run(30)
+check(Shuffles() == 0 and #pub.lines == 0, "below the vote's minimum: nothing")
+Plugin.count = 10; Run(11)
+check(Shuffles() == 1, "at the minimum: yes")
+Reset(kOn); Seat(); Run(5); Plugin.count = 9; Run(30)
+check(Shuffles() == 0 and Has(pub, "The shuffle is canceled."), "dropping below it cancels")
+
+-- Password and Thunderdome.
+Reset(kOn); Password = true; Seat(); Run(30)
+check(Shuffles() == 0 and #pub.lines == 0, "with a password: nothing")
+Reset(kOn); Seat(); Run(5); Password = true; Run(30)
+check(Shuffles() == 0 and Has(pub, "The shuffle is canceled."), "a password set meanwhile cancels")
+Password = false; Run(11)
+check(Shuffles() == 1, "and starts over without it")
+Reset(kOn); Thunderdome = true; Seat(); Run(30)
+check(Shuffles() == 0 and #pub.lines == 0, "Thunderdome: nothing")
+
+-- The plugin.
+Reset(kOn); PluginEnabled = false; Seat(); Run(30)
+check(Shuffles() == 0 and #pub.lines == 0, "shuffle plugin disabled: nothing")
+Reset(kOn); ShineMissing = true; Seat(); Run(30)
+check(Shuffles() == 0 and #pub.lines == 0, "no shuffle plugin: nothing")
+Reset(kOn); Shine = nil; Seat(); Run(30)
+check(Shuffles() == 0, "no Shine: nothing")
+Reset(kOn); PluginName = "voterandomv2"; Seat(); Run(11)
+check(Shuffles() == 1, "VoteRandom v2 works too")
+
+-- Auto shuffle at round start.
+Reset(kOn); Plugin.Config.AutoShuffleAtRoundStart = true; Seat(); Run(11)
+check(Plugin.instant == 1 and Plugin.applied == 0 and Plugin.resets == 1, "AutoShuffleAtRoundStart: shuffled as sh_enablerandom does")
+check(Plugin.NextVote > Now and Plugin.NextVote <= Now + 60, "with the vote's cooldown")
+
+-- Shuffled by someone else.
+Reset(kOn); Plugin.LastShuffleTime = 900; Seat(); Run(11)
+check(Plugin.applied == 1, "shuffled before the chairs: shuffled again")
+Reset(kOn); Seat(); Run(5); Plugin.LastShuffleTime = Now; Run(30)
+check(Shuffles() == 0 and AllTalkOffs == 1 and #pub.lines == 1, "shuffled during the counter: no second one, all talk off")
+Reset(kOn); Seat(); Run(5); Plugin.LastShuffleTime = Now; comm1.comm = false; Run(30)
+check(AllTalkOffs == 1 and not Has(pub, "left the chair"), "also when that shuffle moved a commander")
+Reset(kOn); Seat(); Run(5); Plugin.ShuffleOnNextRound = true; Run(30)
+check(Shuffles() == 0 and AllTalkOffs == 1, "queued by a vote during the counter: the same")
+Reset(kOn); Plugin.ShuffleOnNextRound = true; Seat(); Run(11)
+check(Shuffles() == 1, "queued before it: shuffled")
+
+-- An error in the plugin.
+Reset(kOn); Plugin.fails = true; Seat(); Run(60)
+check(AllTalkOffs == 0 and Count(pub, kStart) == 1 and Logged[#Logged]:find("boom", 1, true), "an error: logged, once, all talk stays")
+
+-- !noshuffle.
+Reset(kOn)
+local admin = Add("Admin", kSpectatorIndex); Admins[admin.client] = true
+check(Listed["!noshuffle"] == "cmd_noshuffle", "listed in !help")
+Commands.noshuffle(admin.client)
+check(Has(admin, "No shuffle is about to start.") and #pub.lines == 0, "no counter: the admin is told")
+Seat(); Run(5)
+Commands.noshuffle(pub.client)
+check(Has(pub, "Only admins") and not Has(comm1, "Only admins"), "players cannot")
+Run(0.5)
+Commands.noshuffle(admin.client)
+check(Has(pub, "Admin canceled the shuffle for this round.") and Has(comm1, "Admin canceled"), "admins can, everyone is told")
+Run(30)
+comm1.comm = false; Run(5); comm1.comm = true; Run(30)
+check(Shuffles() == 0 and AllTalkOffs == 0 and Count(pub, kStart) == 1, "no shuffle for that round, all talk stays")
+State = kGameState.Started; Run(60); State = kGameState.Team1Won; Run(8); State = kGameState.NotStarted; Run(11)
+check(Shuffles() == 1, "back the next round")
+
+-- The server empties.
+Reset(kOn); Seat(); Run(11)
+local all = Players
+Players = { bot }; Run(5); Players = all; Run(11)
+check(Shuffles() == 2, "an empty server starts over")
+
+-- Settings.
+Reset({ Enabled = true, Seconds = 20 }); Seat(); Run(19)
+check(Shuffles() == 0 and Has(pub, "in 20 seconds"), "another length: told")
+Run(2)
+check(Shuffles() == 1, "another length: kept")
+Reset({ Enabled = true, Seconds = "x" }); Seat(); Run(11)
+check(Shuffles() == 1, "a bad length falls back to 10")
+Reset({ Enabled = "yes" }); Seat(); Run(30)
+check(Shuffles() == 0, "only true turns it on")
+
+-- Languages.
+Reset(kOn); Languages[comm1.client], Languages[comm2.client] = "es", "pt"; Seat(); Run(0.5)
+check(Has(comm1, "Los equipos se sortean en 10 segundos") and Has(comm2, "Os times serão sorteados em 10 segundos") and Has(pub, kStart), "each in their own language")
+for key in pairs(SSM.Strings.en) do
+    if key:find("^autoshuffle_") or key == "cmd_noshuffle" then
+        local _, n = SSM.Strings.en[key]:gsub("%%", "")
+        for _, language in ipairs({ "es", "pt" }) do
+            local text = SSM.Strings[language][key]
+            local _, m = (text or ""):gsub("%%", "")
+            check(text and n == m, language .. "." .. key)
+        end
+    end
+end
+
+print(string.format("%d passed, %d failed", passes, failures))
+if failures > 0 then os.exit(1) end

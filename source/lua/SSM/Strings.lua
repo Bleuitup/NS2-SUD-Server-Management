@@ -568,3 +568,32 @@ pt.joinpool_ok_failed = "O servidor não conseguiu colocar %s no time."
 en.cmd_okq = "Approve the SUD Queue player who fills a short team (admins)"
 es.cmd_okq = "Aprobar al jugador de la SUD Queue que completa un equipo (admins)"
 pt.cmd_okq = "Aprovar o jogador da SUD Queue que completa um time (admins)"
+
+-- Auto Shuffle (v1.7).
+en.autoshuffle_start = "Both teams have a commander. Teams will be shuffled in %d seconds."
+es.autoshuffle_start = "Los dos equipos tienen comandante. Los equipos se sortean en %d segundos."
+pt.autoshuffle_start = "Os dois times têm comandante. Os times serão sorteados em %d segundos."
+
+en.autoshuffle_no_commander = "A commander left the chair, so the shuffle is canceled. It starts over once both teams have a commander."
+es.autoshuffle_no_commander = "Un comandante dejó la silla, así que el sorteo se cancela. Vuelve a empezar cuando los dos equipos tengan comandante."
+pt.autoshuffle_no_commander = "Um comandante saiu da cadeira, então o sorteio foi cancelado. Ele recomeça quando os dois times tiverem comandante."
+
+en.autoshuffle_off = "The shuffle is canceled."
+es.autoshuffle_off = "El sorteo se cancela."
+pt.autoshuffle_off = "O sorteio foi cancelado."
+
+en.autoshuffle_stopped = "%s canceled the shuffle for this round."
+es.autoshuffle_stopped = "%s canceló el sorteo en esta partida."
+pt.autoshuffle_stopped = "%s cancelou o sorteio nesta partida."
+
+en.autoshuffle_no_access = "Only admins can use !noshuffle."
+es.autoshuffle_no_access = "Solo los admins pueden usar !noshuffle."
+pt.autoshuffle_no_access = "Só admins podem usar !noshuffle."
+
+en.autoshuffle_none = "No shuffle is about to start."
+es.autoshuffle_none = "No hay ningún sorteo por empezar."
+pt.autoshuffle_none = "Não há nenhum sorteio para começar."
+
+en.cmd_noshuffle = "Cancel the shuffle that is about to start, for this round (admins)"
+es.cmd_noshuffle = "Cancelar el sorteo que está por empezar, en esta partida (admins)"
+pt.cmd_noshuffle = "Cancelar o sorteio que está para começar, nesta partida (admins)"
