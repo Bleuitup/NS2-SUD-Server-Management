@@ -73,7 +73,7 @@ New in 1.3 and still being tested on live games.
 [*]Once both of you are ready, you join the teams that keep the game closest. Marine and alien skill differ for each player, so the server also picks who goes where
 [*]Miss the 30 seconds and you leave the SUD Queue. The other player keeps their place
 [*][b]!exitq[/b] leaves the SUD Queue, [b]!listq[/b] shows who is waiting
-[*]When a team has been short of players for 5 seconds, everyone in the SUD Queue gets 20 seconds to type [b]!readyq[/b]. The player who keeps the teams closest is picked, and joins once an admin types [b]!okq[/b]
+[*]When a team has been short of players for 5 seconds, everyone in the SUD Queue gets 20 seconds to type [b]!readyq[/b] or press F4. If you join the SUD Queue once a team is short, you already count as ready. The player who keeps the teams closest is picked, and joins once an admin types [b]!okq[/b]
 [*]With no admin online the pick joins without approval, unless they would take a disconnected player's place
 [*]Admins can switch it off for the rest of the round with [b]sud_joinpool off[/b] in the console
 [*]Off on Thunderdome games

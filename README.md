@@ -278,7 +278,13 @@ New in v1.61a. When one team has been short of players for more than 5 seconds, 
 whether someone crashed or left:
 
 - Everyone is told the teams are uneven and the server is working on it, players in the pool are
-  asked to type `!readyq` within 20 seconds, and admins are told they will have to approve.
+  asked to type `!readyq` or press F4 within 20 seconds, and admins are told they will have to
+  approve.
+- From v1.62a, whoever joins the pool once the teams are seen uneven (the first 5 seconds
+  included), with F4 or `!joinq`, counts as ready at once: they joined to fill the gap. Players
+  already queued before still have to say so; for them F4 is the same as `!readyq`, as a spectator
+  or in the ready room, and never takes them out of the pool. The server log says who got ready
+  and how.
 - The ready player who leaves the smallest difference between the team averages is picked. The 75
   limit does not apply. Admins see who it is and the difference after they join.
 - **`!okq`** from any one admin (everyone who can use `sud_joinpool`, on either team) lets them in,

@@ -799,7 +799,7 @@ Run(3)
 check(U() ~= nil, "fill starts after 5 s")
 check(Has(m[1], "Teams are 7v8. NS2 SUD is working on it: finding a player for Marines"), "everyone told the server is working on it")
 check(Has(Admin, "asked to approve who joins, with !okq") and not Has(m[1], "asked to approve"), "only admins told they approve")
-check(Has(near, "Marines need a player. Type !readyq within 20 seconds"), "queued players asked")
+check(Has(near, "Marines need a player. Type !readyq or press F4 within 20 seconds"), "queued players asked")
 check(not Has(m[8], "Type !readyq"), "a spectator who is not queued is not asked to ready")
 Say(far, "!readyq"); Say(near, "!readyq")
 check(Has(near, "You are ready"), "ready answered")
@@ -877,7 +877,7 @@ check(Count(watcher, "Marines need a player. Press F4") == 1, "bench not asked a
 Run(15)
 check(Count(watcher, "Marines need a player. Press F4") == 2, "bench asked again after 30 s")
 check(Count(Admin, "Nobody in the SUD Queue is ready") == 1, "admins told only once")
-check(Count(p1, "Type !readyq within 20") >= 2, "queued players asked again")
+check(Count(p1, "Type !readyq or press F4 within 20") >= 2, "queued players asked again")
 Say(p1, "!readyq"); Run(1.5)
 check(Shown() and Shown().name == "Away", "late !readyq still counts")
 
@@ -904,12 +904,9 @@ check(Has(watcher, "Marines need a player. Type !joinq") and not Has(watcher, "P
 
 -- A closer player getting ready takes over the pick; the old one is told.
 Short(8)
-far = NewPlayer("Far", kSpectatorIndex, 1800)
-Say(far, "!joinq"); Run(7.5); Say(far, "!readyq"); Run(21)
-check(Shown().name == "Far", "Far is the pick")
-near = NewPlayer("Near", kSpectatorIndex, 1000)
-Say(near, "!joinq"); Run(1.5)
-check(Has(near, "Type !readyq within 20"), "late queuer asked too")
+far = NewPlayer("Far", kSpectatorIndex, 1800); near = NewPlayer("Near", kSpectatorIndex, 1000)
+Say(far, "!joinq"); Say(near, "!joinq"); Run(7.5); Say(far, "!readyq"); Run(21)
+check(Shown().name == "Far", "Far is the pick, Near not ready")
 Say(near, "!readyq")
 Say(Admin, "!okq")
 check(#Joins == 0 and Has(Admin, "That changed since it was shown"), "!okq on an outdated pick: shown again, nobody joins")
@@ -936,14 +933,16 @@ check(Shown() and Shown().name == "P2", "the pick left the queue: next closest")
 for i, p in ipairs(Players) do if p == p2 then table.remove(Players, i) break end end
 Run(1.5)
 check(not Shown(), "the pick left the server: no pick")
-Say(p1, "!joinq"); Run(25)
-check(not Shown(), "leaving and rejoining the queue: has to be ready again")
+Say(p1, "!joinq"); Run(1.5)
+check(U().ready[p1.client.steamId], "leaving and rejoining the queue while a team is short: joined for the gap, ready (v1.62a)")
+Run(21)
+check(Shown() and Shown().name == "P1", "and picked after the 20 s an empty queue restarts")
 
 Short(8)
 p1 = NewPlayer("P1", kSpectatorIndex, 1000); p2 = NewPlayer("P2", kSpectatorIndex, 1800)
 Say(p1, "!joinq"); Say(p2, "!joinq"); Run(7.5); Say(p1, "!readyq"); Say(p2, "!readyq"); Run(21)
 Say(p1, "!exitq"); Say(p1, "!joinq"); Run(1.5)
-check(Shown() and Shown().name == "P2", "left and rejoined while others wait: not ready until they say so again")
+check(Shown() and Shown().name == "P1", "left and rejoined while others wait: ready again, and the closer pick (v1.62a)")
 
 -- Teams even out by themselves: over, and the 5 s start again.
 Short(8)
@@ -1013,7 +1012,7 @@ check(SSM.JoinPool_GetProposal() ~= nil, "pair offered at 7v7")
 m[7].team = kSpectatorIndex; Run(8)
 check(SSM.JoinPool_GetProposal() == nil and Has(p1, "that pair is off") and #SSM.JoinPool_GetPool() == 2,
     "teams went uneven: pair off, both still queued")
-check(Has(p1, "Type !readyq within 20 seconds"), "and asked for the gap")
+check(Has(p1, "Type !readyq or press F4 within 20 seconds"), "and asked for the gap")
 
 -- Who is an admin: any Shine group but the allow group; explicit access counts.
 Short(8, { admin = false })
@@ -1071,10 +1070,10 @@ NoHold()
 Short(8, { admin = false }); m[8].team = kTeam1Index; held = Hold(m[8], 9000)
 p1 = NewPlayer("P1", kSpectatorIndex, 1000)
 Say(p1, "!joinq"); Run(60)
-check(#Joins == 0 and not Has(p1, "Type !readyq within"), "no admin and a body: nobody asked, nobody joins")
+check(#Joins == 0 and not Has(p1, "Type !readyq or press F4 within"), "no admin and a body: nobody asked, nobody joins")
 check(Count(p1, "no admin is online") == 1, "queued players told why, once")
 ShineUsers[a[1].client] = { Group = "Mod" }; Run(1.5)
-check(Has(p1, "Type !readyq within 20") and Has(m[1], "is working on it"), "an admin arrives: it starts")
+check(Has(p1, "Type !readyq or press F4 within 20") and Has(m[1], "is working on it"), "an admin arrives: it starts")
 Say(p1, "!readyq"); Run(21)
 check(Shown() ~= nil, "and the pick is shown")
 ShineUsers = {}; Run(3)
@@ -1140,12 +1139,141 @@ PressF4(NewPlayer("P2", kSpectatorIndex, 1000), false)
 check(LogLines[#LogLines]:find("joined the pool with F4, 2 waiting", 1, true), "F4 is logged as F4")
 Shared.Message = oldMessage
 
+-- Ready for the gap (v1.62a) -------------------------------------------------------------------
+
+-- The live case: 8v8, someone drops, two players queue with F4 and never type !readyq.
+Short(8); Run(30)
+local f4a = NewPlayer("Pela", kSpectatorIndex, 1000)
+local f4b = NewPlayer("Jucaros", kSpectatorIndex, 1100)
+PressF4(f4a, false); PressF4(f4b, true); Run(1.5)
+check(InPool(f4a) and InPool(f4b) and f4a.team == kSpectatorIndex and f4b.team == kSpectatorIndex, "gap: F4 queues, both still spectators")
+check(U().ready[f4a.client.steamId] and U().ready[f4b.client.steamId], "gap: F4 joiners ready without !readyq")
+check(Has(f4a, "Marines need a player. You joined the SUD Queue to fill that place, so you already count as ready"),
+    "gap: told they count as ready")
+check(not Has(f4a, "When a place opens up") and not Has(f4a, "Type !readyq or press F4 within"), "gap: not told to ready up")
+check(Count(f4a, "already count as ready") == 1, "gap: told once")
+Run(21)
+check(Shown() and Shown().name == "Pela" and Has(Admin, "2 ready in the SUD Queue. Pela is the closest"), "gap: the closer one is put to the admins")
+Say(Admin, "!okq")
+check(f4a.team == kTeam1Index and f4b.team == kSpectatorIndex and InPool(f4b), "gap: approved, the other stays queued")
+
+-- !joinq counts too, also during the 5 s before the fill starts; before the gap does not.
+Reset(); ShineUsers = {}; m, a = Teams(8); Admin = a[1]; ShineUsers[Admin.client] = { Group = "Mod" }
+local before = NewPlayer("Before", kSpectatorIndex, 1000)
+Say(before, "!joinq"); Run(3)
+m[8].team = kSpectatorIndex; Run(2)
+local during = NewPlayer("During", kSpectatorIndex, 1300)
+Say(during, "!joinq")
+check(Has(during, "When a place opens up"), "within the first 5 s: the usual line (nothing started yet)")
+Run(5)
+check(U() and U().ready[during.client.steamId] and not U().ready[before.client.steamId],
+    "joined within the 5 s: ready; queued before the gap: not")
+check(Has(during, "already count as ready") and Has(before, "Marines need a player. Type !readyq or press F4 within 20 seconds"),
+    "each told their own line")
+MaxPlayers = 20
+local after = NewPlayer("After", kTeamReadyRoom, 1500)
+Say(after, "!joinq"); Run(1.5)
+check(U().ready[after.client.steamId] and Has(after, "already count as ready") and not Has(after, "When a place opens up"),
+    "!joinq from the ready room during the fill: ready, no pair line")
+Run(21)
+check(Shown() and Shown().name == "During", "the pick is among the ready ones only")
+
+-- Queued before the gap: F4 is their ready, as a spectator (both hook orders) and in the ready room.
+for _, gameFirst in ipairs({ false, true }) do
+    Reset(); ShineUsers = {}; m, a = Teams(8); Admin = a[1]; ShineUsers[Admin.client] = { Group = "Mod" }
+    before = NewPlayer("Before", kSpectatorIndex, 1000)
+    Say(before, "!joinq"); Run(2)
+    m[8].team = kSpectatorIndex; Run(8)
+    check(not U().ready[before.client.steamId], "queued before: not ready yet")
+    Notified = {}
+    PressF4(before, gameFirst)
+    check(U().ready[before.client.steamId] and InPool(before) and before.team == kSpectatorIndex,
+        "queued before, F4 (game first " .. tostring(gameFirst) .. "): ready, still queued, still a spectator")
+    check(Has(before, "You are ready") and not Has(before, "Type !exitq"), "F4 ready: the ready line, not the already-queued one")
+    PressF4(before, gameFirst)
+    check(InPool(before) and U().ready[before.client.steamId] and before.team == kSpectatorIndex, "F4 again: still queued and ready")
+end
+Reset(); ShineUsers = {}; m, a = Teams(8); Admin = a[1]; ShineUsers[Admin.client] = { Group = "Mod" }
+local rrBefore = NewPlayer("RRBefore", kTeamReadyRoom, 1000)
+Say(rrBefore, "!joinq"); Run(2)
+m[8].team = kSpectatorIndex; Run(8)
+PressF4(rrBefore, false)
+check(U().ready[rrBefore.client.steamId] and rrBefore.team == kTeamReadyRoom and InPool(rrBefore), "queued in the ready room: F4 readies")
+Say(rrBefore, "!exitq"); Notified = {}
+PressF4(rrBefore, false)
+check(not InPool(rrBefore) and #TextsTo(rrBefore) == 0, "ready room, not queued: F4 does nothing new")
+
+-- No gap: F4 from a queued spectator is the old "already in" line.
+Reset(); m, a = Teams(6)
+p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+Say(p1, "!joinq"); PressF4(p1, false)
+check(Has(p1, "already in the SUD Queue") and Has(p1, "Type !exitq"), "no gap: F4 says already queued")
+p2 = NewPlayer("P2", kTeamReadyRoom, 1000)
+Say(p2, "!joinq"); Notified = {}; PressF4(p2, false)
+check(#TextsTo(p2) == 0 and InPool(p2), "no gap, ready room: F4 does nothing")
+
+-- F4JoinsQueue false: the ask does not name F4, and F4 readies nobody.
+Reset(false, { OfferDelaySeconds = 0, F4JoinsQueue = false }); ShineUsers = {}; m, a = Teams(8); Admin = a[1]; ShineUsers[Admin.client] = { Group = "Mod" }
+before = NewPlayer("Before", kTeamReadyRoom, 1000)
+Say(before, "!joinq"); Run(2)
+m[8].team = kSpectatorIndex; Run(8)
+check(Has(before, "Marines need a player. Type !readyq within 20 seconds") and not Has(before, "press F4"), "F4JoinsQueue false: !readyq only")
+PressF4(before, false)
+check(not U().ready[before.client.steamId], "F4JoinsQueue false: F4 does not ready")
+
+-- A held body: an F4 joiner is ready and the admin's !okq hands it over.
+Short(8); m[8].team = kTeam1Index; held = Hold(m[8], 9000, "Skulk"); Run(30)
+p1 = NewPlayer("Ktre", kSpectatorIndex, 1000)
+PressF4(p1, false); Run(21)
+check(Shown() and Shown().body and Has(Admin, "They would take over [D/C] Juan (Skulk)."), "held body: the F4 joiner is put to the admins")
+MaxPlayers = 16
+Say(Admin, "!okq")
+check(p1.team == kTeam1Index, "held body: approved, takes it over")
+NoHold()
+
+-- No admin online, nobody's body: an F4 joiner goes in after the 20 s without approval.
+Short(8, { admin = false }); Run(30)
+p1 = NewPlayer("Solo", kSpectatorIndex, 1000)
+PressF4(p1, false); Run(10)
+check(#Joins == 0, "no admin: still the 20 s")
+Run(12)
+check(p1.team == kTeam1Index, "no admin: the ready F4 joiner joins")
+
+-- No admin and a body: still nobody joins; told why, not told they are ready.
+Short(8, { admin = false }); m[8].team = kTeam1Index; held = Hold(m[8], 9000); Run(30)
+p1 = NewPlayer("Waiting", kSpectatorIndex, 1000)
+PressF4(p1, false); Run(30)
+check(#Joins == 0 and Has(p1, "no admin is online") and not Has(p1, "already count as ready"), "no admin and a body: nobody joins, told why")
+ShineUsers[a[1].client] = { Group = "Mod" }; Run(1.5)
+check(Has(p1, "already count as ready"), "an admin arrives: the F4 joiner is ready")
+NoHold()
+
+-- The log says who is ready and how.
+LogLines = {}
+Shared.Message = function(t) LogLines[#LogLines + 1] = t end
+Reset(); ShineUsers = {}; m, a = Teams(8); Admin = a[1]; ShineUsers[Admin.client] = { Group = "Mod" }
+before = NewPlayer("Before", kSpectatorIndex, 1000); local typer = NewPlayer("Typer", kSpectatorIndex, 1000)
+Say(before, "!joinq"); Say(typer, "!joinq"); Run(2)
+m[8].team = kSpectatorIndex; Run(8)
+PressF4(before, false); Say(typer, "!readyq"); Say(typer, "!readyq")
+during = NewPlayer("During", kSpectatorIndex, 1000); Say(during, "!joinq"); Run(1.5)
+local function Logged(text) local n = 0 for _, l in ipairs(LogLines) do if l:find(text, 1, true) then n = n + 1 end end return n end
+check(Logged("Before is ready for the gap with F4") == 1 and Logged("Typer is ready for the gap with !readyq") == 1,
+    "log: ready with F4 or !readyq, once each")
+check(Logged("During is ready for the gap (joined the pool after the teams went uneven)") == 1, "log: ready by joining")
+Shared.Message = oldMessage
+
 -- Languages: no errors, right text.
 for _, lang in ipairs({ "es", "pt" }) do
     Short(8)
     p1 = NewPlayer("P1", kSpectatorIndex, 1000)
     Say(p1, "!lang " .. lang); Say(Admin, "!lang " .. lang); Say(m[1], "!lang " .. lang)
     Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(21)
+    check(Has(p1, lang == "es" and "Falta un jugador en Marines. Para entrar, escribir !readyq o presionar F4 en los próximos 20 segundos."
+        or "Falta um jogador nos Marines. Para entrar, digite !readyq ou aperte F4 nos próximos 20 segundos."), lang .. ": ready ask names F4")
+    local late = NewPlayer("Late", kSpectatorIndex, 1000)
+    Say(late, "!lang " .. lang); Say(late, "!joinq"); Run(1.5)
+    check(Has(late, lang == "es" and "ya cuenta como listo" or "já conta como pronto"), lang .. ": auto-ready line")
     check(Has(Admin, lang == "es" and "Diferencia promedio entre equipos" or "Diferença média entre os times"), lang .. ": admin line")
     Say(Admin, "!okq")
     check(Has(m[1], lang == "es" and "con la aprobación de A1" or "com a aprovação de A1"), lang .. ": done line")
@@ -1162,7 +1290,7 @@ do
     local function Places(text) local out = {} for p in (text or "none"):gmatch("%%[%a%%]") do out[#out + 1] = p end return table.concat(out) end
     local bad = {}
     for key, t in pairs(texts) do
-        if key:find("^joinpool_uneven") or key:find("^joinpool_ok") or key == "joinpool_added_wait" or key == "cmd_okq" then
+        if key:find("^joinpool_uneven") or key:find("^joinpool_ok") or key == "joinpool_added_wait" or key == "cmd_okq" or key == "cmd_ready" then
             if not (t.en and t.es and t.pt) or Places(t.en) ~= Places(t.es) or Places(t.en) ~= Places(t.pt) then bad[#bad + 1] = key end
         end
     end

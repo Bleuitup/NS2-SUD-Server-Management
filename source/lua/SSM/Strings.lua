@@ -211,9 +211,9 @@ en.cmd_listq = "Who is in the SUD Queue"
 es.cmd_listq = "Quién está en la SUD Queue"
 pt.cmd_listq = "Quem está na SUD Queue"
 
-en.cmd_ready = "Confirm when the SUD Queue asks you to"
-es.cmd_ready = "Confirmar cuando la SUD Queue lo pida"
-pt.cmd_ready = "Confirmar quando a SUD Queue pedir"
+en.cmd_ready = "Confirm when the SUD Queue asks you to. When a team is short, F4 does the same"
+es.cmd_ready = "Confirmar cuando la SUD Queue lo pida. Si falta un jugador en un equipo, F4 hace lo mismo"
+pt.cmd_ready = "Confirmar quando a SUD Queue pedir. Se faltar um jogador num time, F4 faz o mesmo"
 
 en.cmd_sud_joinpool = "sud_joinpool on|off: switch the SUD Queue on or off for this round (admins)"
 es.cmd_sud_joinpool = "sud_joinpool on|off: activar o desactivar la SUD Queue en esta partida (admins)"
@@ -473,9 +473,17 @@ en.joinpool_uneven_admin = "Admins: you will be asked to approve who joins, with
 es.joinpool_uneven_admin = "Admins: se les pedirá aprobar quién entra, con !okq."
 pt.joinpool_uneven_admin = "Admins: vamos pedir para vocês aprovarem quem entra, com !okq."
 
-en.joinpool_uneven_ready = "%s need a player. Type !readyq within %d seconds if you can join."
-es.joinpool_uneven_ready = "Falta un jugador en %s. Para entrar, escribir !readyq en los próximos %d segundos."
-pt.joinpool_uneven_ready = "Falta um jogador nos %s. Para entrar, digite !readyq nos próximos %d segundos."
+en.joinpool_uneven_ready = "%s need a player. Type !readyq or press F4 within %d seconds if you can join."
+es.joinpool_uneven_ready = "Falta un jugador en %s. Para entrar, escribir !readyq o presionar F4 en los próximos %d segundos."
+pt.joinpool_uneven_ready = "Falta um jogador nos %s. Para entrar, digite !readyq ou aperte F4 nos próximos %d segundos."
+
+en.joinpool_uneven_ready_no_f4 = "%s need a player. Type !readyq within %d seconds if you can join."
+es.joinpool_uneven_ready_no_f4 = "Falta un jugador en %s. Para entrar, escribir !readyq en los próximos %d segundos."
+pt.joinpool_uneven_ready_no_f4 = "Falta um jogador nos %s. Para entrar, digite !readyq nos próximos %d segundos."
+
+en.joinpool_uneven_auto_ready = "%s need a player. You joined the SUD Queue to fill that place, so you already count as ready: no need to type !readyq."
+es.joinpool_uneven_auto_ready = "Falta un jugador en %s. Como entró a la SUD Queue para cubrir ese lugar, ya cuenta como listo: no hace falta escribir !readyq."
+pt.joinpool_uneven_auto_ready = "Falta um jogador nos %s. Como você entrou na SUD Queue para preencher essa vaga, já conta como pronto: não precisa digitar !readyq."
 
 en.joinpool_uneven_ready_ok = "You are ready. The player who keeps the teams closest is picked."
 es.joinpool_uneven_ready_ok = "Listo. Entra quien deje los equipos más parejos."

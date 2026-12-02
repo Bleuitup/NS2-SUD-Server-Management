@@ -54,6 +54,10 @@
 --     joining and one of them types !okq. One player at a time. A held [D/C] body counts as the
 --     missing player, and an admin's !okq accepts that the joiner takes it over.
 --     No admin online: the pick joins without approval, but nobody takes over a body that way.
+--     Ready (v1.62a, author 2026-12-02, after a live 8v7 where nobody typed !readyq): whoever
+--     joins the pool once the teams are seen uneven (the 5 s included) counts as ready at once,
+--     since they joined to fill the gap. Those already queued still have to say so, with !readyq
+--     or F4 (spectator or ready room); F4 never takes anyone out of the pool.
 --     The round-start wait is for pairs only.
 
 local kConfigFile = "SSM_JoinPool.json"
@@ -808,17 +812,36 @@ local function PlacePick(best, short, admin)
     return true
 end
 
--- Asks queued players who have not been asked yet (or everyone not ready, on a repeat).
+-- Joined the pool after the teams were seen uneven (v1.62a): they joined to fill the gap.
+local function JoinedForGap(entry)
+    return unevenSince ~= nil and entry.since >= unevenSince
+end
+
+local function NameOf(client)
+    local player = client and client:GetControllingPlayer()
+    return player and player:GetName() or "?"
+end
+
+-- Asks queued players who have not been asked yet (or everyone not ready, on a repeat). Those who
+-- joined for the gap are ready without being asked.
 local function AskQueue(short, now, again)
     for _, entry in ipairs(Pool) do
         local id = entry.steamId
         if not Uneven.ready[id] and (again or not Uneven.asked[id]) then
             local client = FindClient(id)
             if client then
-                Uneven.asked[id] = true
+                local team = TeamName(SSM.LanguageOf(client), short)
                 Uneven.askedAt = Uneven.askedAt or now
-                Say(client, "joinpool_uneven_ready", TeamName(SSM.LanguageOf(client), short), Config.UnevenReadySeconds)
-                Flash(client)
+                if not Uneven.asked[id] and JoinedForGap(entry) then
+                    Uneven.asked[id], Uneven.ready[id] = true, true
+                    Say(client, "joinpool_uneven_auto_ready", team)
+                    Log(NameOf(client) .. " is ready for the gap (joined the pool after the teams went uneven)")
+                else
+                    Uneven.asked[id] = true
+                    Say(client, Config.F4JoinsQueue == true and "joinpool_uneven_ready" or "joinpool_uneven_ready_no_f4",
+                        team, Config.UnevenReadySeconds)
+                    Flash(client)
+                end
             end
         end
     end
@@ -965,8 +988,8 @@ local function EvaluateUneven(now)
     end
 end
 
--- !readyq from a queued player while a team is short. Returns whether it was one.
-local function ReadyForUneven(client, steamId)
+-- !readyq (or F4, v1.62a) from a queued player while a team is short. Returns whether it was one.
+local function ReadyForUneven(client, steamId, how)
     if not Uneven then
         return false
     end
@@ -976,6 +999,9 @@ local function ReadyForUneven(client, steamId)
     end
     if not Uneven.asked[steamId] then
         return false
+    end
+    if not Uneven.ready[steamId] then
+        Log(NameOf(client) .. " is ready for the gap with " .. how)
     end
     Uneven.ready[steamId] = true
     Say(client, "joinpool_uneven_ready_ok")
@@ -1133,7 +1159,10 @@ local function JoinPoolRequest(client, viaF4)
         return
     end
     if viaF4 and PoolIndex(steamId) then
-        Say(client, "joinpool_already_f4", #Pool)
+        -- While a team is short, F4 is the queued player's ready (v1.62a).
+        if not ReadyForUneven(client, steamId, "F4") then
+            Say(client, "joinpool_already_f4", #Pool)
+        end
         return
     end
     -- Players held by the skill requirement (v1.6) are told why there instead.
@@ -1162,7 +1191,8 @@ local function JoinPoolRequest(client, viaF4)
         -- Only promise a pair when the sizes can give one (v1.61a).
         if pairsPossible then
             Say(client, "joinpool_added", #Pool, Config.MaxDifference)
-        else
+        elseif not Uneven then
+            -- While a team is short, the next check (within a second) tells them where they stand.
             Say(client, "joinpool_added_wait", #Pool)
         end
         local gamerules = GetGamerules()
@@ -1250,6 +1280,12 @@ local function OnReadyRoomCommand(client)
                 gamerules:JoinTeam(player, kSpectatorIndex, true)
                 JoinPoolRequest(client, true)
             end
+        elseif team == kTeamReadyRoom and Config.F4JoinsQueue == true and Uneven then
+            -- Queued in the ready room, where F4 does nothing: ready for the gap (v1.62a).
+            local steamId = SteamIdOf(client)
+            if steamId and PoolIndex(steamId) then
+                ReadyForUneven(client, steamId, "F4")
+            end
         end
     end)
     if not ok then
@@ -1305,7 +1341,7 @@ SSM.ListCommand("!listq", "cmd_listq")
 SSM.AddChatCommand("readyq", function(client)
     local steamId = SteamIdOf(client)
     if not (steamId and Proposal and (Proposal.marine == steamId or Proposal.alien == steamId)) then
-        if not (steamId and ReadyForUneven(client, steamId)) then
+        if not (steamId and ReadyForUneven(client, steamId, "!readyq")) then
             Say(client, "joinpool_ready_none")
         end
         return
