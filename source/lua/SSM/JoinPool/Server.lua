@@ -54,7 +54,7 @@
 --     joining and one of them types !okq. One player at a time. A held [D/C] body counts as the
 --     missing player, and an admin's !okq accepts that the joiner takes it over.
 --     No admin online: the pick joins without approval, but nobody takes over a body that way.
---     Ready (v1.62a, author 2026-12-02, after a live 8v7 where nobody typed !readyq): whoever
+--     Ready (v1.63, author 2026-12-02, after a live 8v7 where nobody typed !readyq): whoever
 --     joins the pool once the teams are seen uneven (the 5 s included) counts as ready at once,
 --     since they joined to fill the gap. Those already queued still have to say so, with !readyq
 --     or F4 (spectator or ready room); F4 never takes anyone out of the pool.
@@ -812,7 +812,7 @@ local function PlacePick(best, short, admin)
     return true
 end
 
--- Joined the pool after the teams were seen uneven (v1.62a): they joined to fill the gap.
+-- Joined the pool after the teams were seen uneven (v1.63): they joined to fill the gap.
 local function JoinedForGap(entry)
     return unevenSince ~= nil and entry.since >= unevenSince
 end
@@ -988,7 +988,7 @@ local function EvaluateUneven(now)
     end
 end
 
--- !readyq (or F4, v1.62a) from a queued player while a team is short. Returns whether it was one.
+-- !readyq (or F4, v1.63) from a queued player while a team is short. Returns whether it was one.
 local function ReadyForUneven(client, steamId, how)
     if not Uneven then
         return false
@@ -1159,7 +1159,7 @@ local function JoinPoolRequest(client, viaF4)
         return
     end
     if viaF4 and PoolIndex(steamId) then
-        -- While a team is short, F4 is the queued player's ready (v1.62a).
+        -- While a team is short, F4 is the queued player's ready (v1.63).
         if not ReadyForUneven(client, steamId, "F4") then
             Say(client, "joinpool_already_f4", #Pool)
         end
@@ -1281,7 +1281,7 @@ local function OnReadyRoomCommand(client)
                 JoinPoolRequest(client, true)
             end
         elseif team == kTeamReadyRoom and Config.F4JoinsQueue == true and Uneven then
-            -- Queued in the ready room, where F4 does nothing: ready for the gap (v1.62a).
+            -- Queued in the ready room, where F4 does nothing: ready for the gap (v1.63).
             local steamId = SteamIdOf(client)
             if steamId and PoolIndex(steamId) then
                 ReadyForUneven(client, steamId, "F4")

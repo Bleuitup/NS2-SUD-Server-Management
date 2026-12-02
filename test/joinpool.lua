@@ -934,7 +934,7 @@ for i, p in ipairs(Players) do if p == p2 then table.remove(Players, i) break en
 Run(1.5)
 check(not Shown(), "the pick left the server: no pick")
 Say(p1, "!joinq"); Run(1.5)
-check(U().ready[p1.client.steamId], "leaving and rejoining the queue while a team is short: joined for the gap, ready (v1.62a)")
+check(U().ready[p1.client.steamId], "leaving and rejoining the queue while a team is short: joined for the gap, ready (v1.63)")
 Run(21)
 check(Shown() and Shown().name == "P1", "and picked after the 20 s an empty queue restarts")
 
@@ -942,7 +942,7 @@ Short(8)
 p1 = NewPlayer("P1", kSpectatorIndex, 1000); p2 = NewPlayer("P2", kSpectatorIndex, 1800)
 Say(p1, "!joinq"); Say(p2, "!joinq"); Run(7.5); Say(p1, "!readyq"); Say(p2, "!readyq"); Run(21)
 Say(p1, "!exitq"); Say(p1, "!joinq"); Run(1.5)
-check(Shown() and Shown().name == "P1", "left and rejoined while others wait: ready again, and the closer pick (v1.62a)")
+check(Shown() and Shown().name == "P1", "left and rejoined while others wait: ready again, and the closer pick (v1.63)")
 
 -- Teams even out by themselves: over, and the 5 s start again.
 Short(8)
@@ -1139,7 +1139,7 @@ PressF4(NewPlayer("P2", kSpectatorIndex, 1000), false)
 check(LogLines[#LogLines]:find("joined the pool with F4, 2 waiting", 1, true), "F4 is logged as F4")
 Shared.Message = oldMessage
 
--- Ready for the gap (v1.62a) -------------------------------------------------------------------
+-- Ready for the gap (v1.63) -------------------------------------------------------------------
 
 -- The live case: 8v8, someone drops, two players queue with F4 and never type !readyq.
 Short(8); Run(30)
