@@ -664,7 +664,9 @@ talk off.
   changed it (`talkByUs`/`lockByUs`), no second shuffle. Repeats each time. Watched only once both
   chairs have been taken since the shuffle (`armed`), so a shuffle that moved a commander, or Shine's
   `IgnoreCommanders` off, does not set it off at once. The round starting leaves things as they are
-  and stops the watch; a reset and replayed round is not watched. One line to everyone naming only
+  and stops the watch (so an admin force start while a commander is out keeps all talk on: left
+  as is, the author 2026-12-04, "I think it has NEVER happened"; tournamentmode stops its countdown
+  on an empty chair, so only `sh_forceroundstart` gets there); a reset and replayed round is not watched. One line to everyone naming only
   what changed (six texts); nothing changed: no line, logged. The lock is lifted on the plugin's
   `TeamLock` flag (and `JoinAttempts` cleared, as its `UnlockTeams` does) without Lockteams' own
   English-only line.
