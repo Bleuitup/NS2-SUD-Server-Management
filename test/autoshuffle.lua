@@ -3,8 +3,9 @@
 --
 -- Stubs the game state, players, the password, Shine's shuffle plugin and all talk. Proves when the
 -- counter starts, stops and starts over, what it runs when it ends, once per round, !noshuffle, and
--- everything that keeps it off. It says nothing about Shine's shuffle itself or about whether the
--- server's ready-up holds the round long enough, which only a server shows.
+-- everything that keeps it off, and a commander leaving the chair after the shuffle (v1.7b). It says
+-- nothing about Shine's shuffle itself or about whether the server's ready-up holds the round long
+-- enough, which only a server shows.
 
 local failures, passes = 0, 0
 local function check(condition, label)
@@ -23,7 +24,7 @@ local Now, State, Password, Thunderdome = 0, 1, false, false
 local Files, Hooks, Commands, Listed, Logged = {}, {}, {}, {}, {}
 local Players, Admins, Languages = {}, {}, {}
 local Plugin, PluginName, PluginEnabled
-local AllTalkOffs, ShineMissing
+local AllTalkOffs, AllTalkOns, TalkOn, Lock, ShineMissing
 
 function LoadConfigFile(name, default)
     if Files[name] == nil then Files[name] = default end
@@ -77,7 +78,8 @@ local function Reset(config)
     Now, State, Password, Thunderdome, ShineMissing = 1000, kGameState.NotStarted, false, false, false
     Files = { ["SSM_AutoShuffle.json"] = config }
     Hooks, Commands, Listed, Logged, Players, Admins, Languages = {}, {}, {}, {}, {}, {}, {}
-    AllTalkOffs = 0
+    AllTalkOffs, AllTalkOns, TalkOn = 0, 0, true
+    Lock = { Enabled = true, TeamLock = false, JoinAttempts = {} }
     Plugin, PluginName, PluginEnabled = NewPlugin(), "voterandom", true
     Event = { Hook = function(name, fn) Hooks[name] = fn end }
     SSM = {
@@ -91,13 +93,24 @@ local function Reset(config)
             return string.format(SSM.Strings[language][key] or error("no text " .. language .. "." .. key), ...)
         end,
         HasPassword = function() return Password end,
-        AllTalkOff = function() AllTalkOffs = AllTalkOffs + 1 end
+        AllTalkOff = function()
+            AllTalkOffs = AllTalkOffs + 1
+            local changed = TalkOn
+            TalkOn = false
+            return changed
+        end,
+        AllTalkOn = function()
+            AllTalkOns = AllTalkOns + 1
+            local changed = not TalkOn
+            TalkOn = true
+            return changed
+        end
     }
     dofile("source/lua/SSM/Strings.lua")
     Shine = { IsExtensionEnabled = function(_, name)
         if name == PluginName and not ShineMissing then return PluginEnabled, Plugin end
         return false
-    end }
+    end, Plugins = { lockteamsv2 = Lock } }
     comm1 = Add("Comm1", 1, false)
     comm2 = Add("Comm2", 2, false)
     pub = Add("Pub", 1, false)
@@ -156,7 +169,7 @@ check(AllTalkOffs == 1, "then all talk off")
 Run(60)
 check(Shuffles() == 1 and Count(pub, kStart) == 1 and AllTalkOffs == 1, "once")
 comm1.comm = false; Run(5); comm1.comm = true; Run(30)
-check(Shuffles() == 1 and #pub.lines == 1, "later chair changes: nothing")
+check(Shuffles() == 1 and Count(pub, kStart) == 1, "later chair changes: no second shuffle")
 
 -- Once per round: the next round is shuffled, a reset one is not.
 State = kGameState.Countdown; Run(6); State = kGameState.Started; Run(600)
@@ -254,6 +267,9 @@ Reset(kOn); Seat(); Run(5); Plugin.LastShuffleTime = Now; Run(30)
 check(Shuffles() == 0 and AllTalkOffs == 1 and #pub.lines == 1, "shuffled during the counter: no second one, all talk off")
 Reset(kOn); Seat(); Run(5); Plugin.LastShuffleTime = Now; comm1.comm = false; Run(30)
 check(AllTalkOffs == 1 and not Has(pub, "left the chair"), "also when that shuffle moved a commander")
+check(AllTalkOns == 0, "a chair empty since that shuffle is not a commander leaving")
+comm1.comm = true; Run(1); comm1.comm = false; Run(3.25)
+check(TalkOn and Has(pub, "A commander left the chair: all talk is on."), "once both chairs were taken, it is")
 Reset(kOn); Seat(); Run(5); Plugin.ShuffleOnNextRound = true; Run(30)
 check(Shuffles() == 0 and AllTalkOffs == 1, "queued by a vote during the counter: the same")
 Reset(kOn); Plugin.ShuffleOnNextRound = true; Seat(); Run(11)
@@ -278,8 +294,90 @@ check(Has(pub, "Admin canceled the shuffle for this round.") and Has(comm1, "Adm
 Run(30)
 comm1.comm = false; Run(5); comm1.comm = true; Run(30)
 check(Shuffles() == 0 and AllTalkOffs == 0 and Count(pub, kStart) == 1, "no shuffle for that round, all talk stays")
+check(AllTalkOns == 0 and not Has(pub, "left the chair:"), "and nothing on a commander leaving")
 State = kGameState.Started; Run(60); State = kGameState.Team1Won; Run(8); State = kGameState.NotStarted; Run(11)
 check(Shuffles() == 1, "back the next round")
+
+-- A commander leaving the chair after the shuffle (v1.7b).
+local kOutBoth = "A commander left the chair: all talk is on and teams are unlocked."
+local kOutTalk = "A commander left the chair: all talk is on."
+local kOutLock = "A commander left the chair: teams are unlocked."
+local kBackBoth = "Both teams have a commander again: all talk is off and teams are locked."
+local kBackTalk = "Both teams have a commander again: all talk is off."
+local kBackLock = "Both teams have a commander again: teams are locked."
+local function Logs(text)
+    for _, line in ipairs(Logged) do if line:find(text, 1, true) then return true end end
+    return false
+end
+Reset(kOn); Seat(); Run(11)
+check(Shuffles() == 1 and TalkOn == false, "shuffled, all talk off")
+Lock.TeamLock = true; Lock.JoinAttempts = { x = 1 }
+local spec2 = Add("Spec2", kSpectatorIndex)
+comm2.comm = false; Run(2.75)
+check(TalkOn == false and Lock.TeamLock and not Has(pub, "left the chair:"), "under 3 seconds: nothing")
+comm2.comm = true; Run(1); comm2.comm = false; Run(2.75)
+check(TalkOn == false and Lock.TeamLock, "back in time: the 3 seconds start over")
+Run(0.5)
+check(TalkOn and Lock.TeamLock == false and next(Lock.JoinAttempts) == nil, "3 seconds without a commander: all talk on, teams unlocked")
+check(Has(pub, kOutBoth) and Has(comm1, kOutBoth) and Has(comm2, kOutBoth) and Has(spec2, kOutBoth), "everyone is told")
+check(#bot.lines == 0, "bots are not")
+check(Logs("auto shuffle: a commander left the chair after the shuffle, all talk on, teams unlocked"), "logged")
+Run(60)
+check(Count(pub, "left the chair:") == 1 and AllTalkOns == 1 and Shuffles() == 1, "once, and the teams stay")
+comm2.comm = true; Run(0.25)
+check(TalkOn == false and Lock.TeamLock and Has(pub, kBackBoth) and Has(spec2, kBackBoth), "both chairs again: all talk off, locked, everyone told")
+check(Logs("auto shuffle: both commanders back, all talk off, teams locked"), "logged too")
+Run(60)
+check(Shuffles() == 1 and Count(pub, "again:") == 1 and Count(pub, kStart) == 1, "no second shuffle, said once")
+comm1.comm = false; Run(3.25)
+check(TalkOn and Lock.TeamLock == false and Count(pub, kOutBoth) == 2, "a second time: the same")
+comm1.comm = true; Run(0.25)
+check(TalkOn == false and Lock.TeamLock and Count(pub, kBackBoth) == 2, "and back")
+table.remove(Players, 1); Run(3.25)
+check(TalkOn and Count(pub, kOutBoth) == 3, "a commander disconnecting counts")
+
+-- The round starting ends it, as things are.
+State = kGameState.Countdown; Run(1); State = kGameState.Started; Run(5)
+check(TalkOn and Lock.TeamLock == false and Count(pub, "again:") == 2, "round starts while out: left as it is")
+State = kGameState.Team1Won; Run(8); State = kGameState.NotStarted
+table.insert(Players, 1, comm1)
+comm2.comm = false; Run(5); Seat(); Run(5); comm2.comm = false; Run(5)
+check(Count(pub, kOutBoth) == 3 and Has(pub, "so the shuffle is canceled"), "next round before its shuffle: the counter's own rule")
+
+-- A round reset and replayed: not watched any more.
+Reset(kOn); Seat(); Run(11); Lock.TeamLock = true; comm2.comm = false; Run(3.25)
+State = kGameState.Started; Run(5); State = kGameState.NotStarted
+comm2.comm = true; Run(1); comm2.comm = false; Run(5)
+check(TalkOn and Lock.TeamLock == false and not Has(pub, "again:") and Count(pub, kOutBoth) == 1, "a round reset and replayed: nothing")
+
+-- Only what is there to change, and only back what the mod changed.
+Reset(kOn); Seat(); Run(11); comm2.comm = false; Run(3.25)
+check(TalkOn and Lock.TeamLock == false and Has(pub, kOutTalk) and not Has(pub, kOutBoth), "teams not locked: all talk only")
+comm2.comm = true; Run(0.25)
+check(TalkOn == false and Lock.TeamLock == false and Has(pub, kBackTalk), "back: all talk off, not locked")
+Reset(kOn); Seat(); Run(11); TalkOn = true; Lock.TeamLock = true; comm2.comm = false; Run(3.25)
+check(Lock.TeamLock == false and Has(pub, kOutLock), "all talk already on: unlocked only")
+comm2.comm = true; Run(0.25)
+check(TalkOn and Lock.TeamLock and Has(pub, kBackLock), "back: locked, all talk left on")
+Reset(kOn); Seat(); Run(11); TalkOn = true; comm2.comm = false; Run(3.25)
+check(not Has(pub, "left the chair:") and Logs("nothing to change"), "nothing to change: no line, logged")
+comm2.comm = true; Run(0.25)
+check(TalkOn and Lock.TeamLock == false and not Has(pub, "again:"), "and nothing when back")
+Reset(kOn); Seat(); Run(11); Lock.TeamLock = true; comm2.comm = false; Run(3.25)
+Lock.TeamLock = true; TalkOn = false
+comm2.comm = true; Run(0.25)
+check(not Has(pub, "again:") and Logs("both commanders back, nothing to change"), "an admin set both meanwhile: nothing to put back")
+Reset(kOn); Seat(); Run(11); Lock.TeamLock = true; Lock.Enabled = false; comm2.comm = false; Run(3.25)
+check(Lock.TeamLock and Has(pub, kOutTalk), "Lockteams disabled: its flag left alone")
+Reset(kOn); Shine.Plugins = nil; Seat(); Run(11); comm2.comm = false; Run(3.25)
+check(Has(pub, kOutTalk), "without Lockteams: all talk")
+Reset(kOn); SSM.AllTalkOn = nil; Seat(); Run(11); Lock.TeamLock = true; comm2.comm = false; Run(3.25)
+check(Has(pub, kOutLock), "without the All Talk module: the lock")
+
+-- A shuffle by a vote during the counter is treated the same.
+Reset(kOn); Seat(); Run(5); Plugin.LastShuffleTime = Now; Run(1); Lock.TeamLock = true
+comm1.comm = false; Run(3.25)
+check(Shuffles() == 0 and TalkOn and Lock.TeamLock == false and Has(pub, kOutBoth), "vote shuffle during the counter: the same")
 
 -- The server empties.
 Reset(kOn); Seat(); Run(11)
@@ -300,6 +398,8 @@ check(Shuffles() == 0, "only true turns it on")
 -- Languages.
 Reset(kOn); Languages[comm1.client], Languages[comm2.client] = "es", "pt"; Seat(); Run(0.5)
 check(Has(comm1, "Los equipos se sortean en 10 segundos") and Has(comm2, "Os times serão sorteados em 10 segundos") and Has(pub, kStart), "each in their own language")
+Run(11); Lock.TeamLock = true; comm2.comm = false; Run(3.25)
+check(Has(comm1, "Un comandante dejó la silla: el all talk está activado y los equipos están desbloqueados.") and Has(comm2, "Um comandante saiu da cadeira: o all talk está ligado e os times estão destravados."), "leaving the chair: each in their own language")
 for key in pairs(SSM.Strings.en) do
     if key:find("^autoshuffle_") or key == "cmd_noshuffle" then
         local _, n = SSM.Strings.en[key]:gsub("%%", "")

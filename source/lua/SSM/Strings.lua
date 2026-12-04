@@ -594,6 +594,31 @@ en.autoshuffle_none = "No shuffle is about to start."
 es.autoshuffle_none = "No hay ningún sorteo por empezar."
 pt.autoshuffle_none = "Não há nenhum sorteio para começar."
 
+-- v1.7b: a commander left the chair after the shuffle, and both chairs taken again.
+en.autoshuffle_out_both = "A commander left the chair: all talk is on and teams are unlocked."
+es.autoshuffle_out_both = "Un comandante dejó la silla: el all talk está activado y los equipos están desbloqueados."
+pt.autoshuffle_out_both = "Um comandante saiu da cadeira: o all talk está ligado e os times estão destravados."
+
+en.autoshuffle_out_alltalk = "A commander left the chair: all talk is on."
+es.autoshuffle_out_alltalk = "Un comandante dejó la silla: el all talk está activado."
+pt.autoshuffle_out_alltalk = "Um comandante saiu da cadeira: o all talk está ligado."
+
+en.autoshuffle_out_lock = "A commander left the chair: teams are unlocked."
+es.autoshuffle_out_lock = "Un comandante dejó la silla: los equipos están desbloqueados."
+pt.autoshuffle_out_lock = "Um comandante saiu da cadeira: os times estão destravados."
+
+en.autoshuffle_back_both = "Both teams have a commander again: all talk is off and teams are locked."
+es.autoshuffle_back_both = "Los dos equipos vuelven a tener comandante: el all talk está desactivado y los equipos están bloqueados."
+pt.autoshuffle_back_both = "Os dois times têm comandante de novo: o all talk está desligado e os times estão travados."
+
+en.autoshuffle_back_alltalk = "Both teams have a commander again: all talk is off."
+es.autoshuffle_back_alltalk = "Los dos equipos vuelven a tener comandante: el all talk está desactivado."
+pt.autoshuffle_back_alltalk = "Os dois times têm comandante de novo: o all talk está desligado."
+
+en.autoshuffle_back_lock = "Both teams have a commander again: teams are locked."
+es.autoshuffle_back_lock = "Los dos equipos vuelven a tener comandante: los equipos están bloqueados."
+pt.autoshuffle_back_lock = "Os dois times têm comandante de novo: os times estão travados."
+
 en.cmd_noshuffle = "Cancel the shuffle that is about to start, for this round (admins)"
 es.cmd_noshuffle = "Cancelar el sorteo que está por empezar, en esta partida (admins)"
 pt.cmd_noshuffle = "Cancelar o sorteio que está para começar, nesta partida (admins)"

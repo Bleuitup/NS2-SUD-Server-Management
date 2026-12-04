@@ -170,10 +170,17 @@ Run(60)
 check(AllTalk() == true, "not turned off on its own")
 
 -- Auto Shuffle turns it off.
-SSM.AllTalkOff("teams shuffled")
+check(SSM.AllTalkOff("teams shuffled") == true, "AllTalkOff: says it turned it off")
 check(AllTalk() == false and NotifiedOff == 1 and Saved == 0, "AllTalkOff: off, Shine says so, not saved")
-SSM.AllTalkOff("teams shuffled")
+check(SSM.AllTalkOff("teams shuffled") == false, "already off: says nothing changed")
 check(NotifiedOff == 1, "already off: no second line")
+
+-- And on when a commander leaves the chair after the shuffle (v1.7b).
+local before = Notified
+check(SSM.AllTalkOn("a commander left the chair") == true, "AllTalkOn: says it turned it on")
+check(AllTalk() == true and Notified == before + 1 and Saved == 0, "AllTalkOn: on, Shine says so, not saved")
+check(SSM.AllTalkOn("a commander left the chair") == false and Notified == before + 1, "already on: nothing")
+SSM.AllTalkOff("both commanders back")
 Run(60)
 check(AllTalk() == false, "it stays off")
 EndRound()
@@ -227,8 +234,10 @@ EndRound()
 ToReadyRoom()
 check(AllTalk() == false, "Thunderdome: left alone")
 Plugin.Config.AllTalk = true
-SSM.AllTalkOff("x")
+check(SSM.AllTalkOff("x") == false, "Thunderdome: AllTalkOff says nothing changed")
 check(AllTalk() == true, "Thunderdome: not turned off either")
+Plugin.Config.AllTalk = false
+check(SSM.AllTalkOn("x") == false and AllTalk() == false, "Thunderdome: not turned on by AllTalkOn")
 Thunderdome = false
 
 -- No Shine.
@@ -239,6 +248,7 @@ Run(2)
 EndRound()
 check(ToReadyRoom() == "moved", "without Shine: nothing breaks")
 check(pcall(SSM.AllTalkOff, "x"), "without Shine: AllTalkOff does nothing")
+check(SSM.AllTalkOn("x") == false, "without Shine: AllTalkOn does nothing")
 SetShine(true)
 
 -- Switched off.
@@ -253,6 +263,8 @@ check(AllTalk() == false, "Enabled false: left alone")
 Plugin.Config.AllTalk = true
 SSM.AllTalkOff("x")
 check(AllTalk() == true, "Enabled false: not turned off either")
+Plugin.Config.AllTalk = false
+check(SSM.AllTalkOn("x") == false and AllTalk() == false, "Enabled false: not turned on by AllTalkOn")
 
 print(string.format("%d passed, %d failed", passes, failures))
 os.exit(failures == 0 and 0 or 1)

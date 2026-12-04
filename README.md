@@ -333,7 +333,8 @@ each other between rounds.
   off. Shine shows its usual "all talk enabled" line. Before v1.7 it went on as soon as the round
   ended.
 - The mod only turns it off after shuffling the teams (see Team shuffle). Otherwise it stays on until
-  an admin turns it off with `!alltalk`.
+  an admin turns it off with `!alltalk`. A commander leaving the chair after the shuffle turns it
+  back on until both chairs are taken again (v1.7b).
 - Not saved to Shine's config file, so Shine's own `AllTalk` setting stays as the admin set it.
   Shine reloads that on a map change, which is why the map load turns it back on.
 - Not on Thunderdome games. Needs Shine with its `basecommands` plugin; without it nothing
@@ -365,6 +366,12 @@ teams are shuffled with Shine's shuffle plugin (`voterandom` or `voterandomv2`).
 - It needs as many players as a shuffle vote does, but does not care how close the teams already are.
 - If the teams are shuffled while the counter runs (a vote or an admin), it does not shuffle again but
   still turns all talk off.
+- If a commander leaves the chair after the shuffle and before the round starts (v1.7b), and that team
+  has no commander for 3 seconds, all talk goes back on and the teams are unlocked if Lockteams v2
+  has them locked, so players can sort it out. The teams stay as they are. When both chairs are taken
+  again, all talk goes off and the teams are locked again, each only if the mod changed it, and
+  nothing is shuffled again. Everyone gets a line each time. This starts once both chairs have been
+  taken after the shuffle, and ends when the round starts.
 - `!noshuffle` while the counter runs cancels it for that round and leaves all talk on. Admins as for
   SSM's other commands, or the `sud_noshuffle` permission.
 - Not on Thunderdome games and not while the server has a password.

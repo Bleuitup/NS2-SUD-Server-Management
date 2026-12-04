@@ -16,6 +16,13 @@
 --   * !noshuffle (admins), while the counter runs: no shuffle this round, all talk stays on.
 --   * Not on Thunderdome, not with a password.
 --
+-- A commander backing out (v1.7b, the author's pick 2026-12-04): after the shuffle and before the
+-- round starts, once both chairs have been taken, a team without a commander for kStepOutSeconds
+-- turns all talk back on and lifts Lockteams v2's lock if the teams are locked, so the players can
+-- sort it out. The teams stay as they are. When both chairs are taken again, all talk goes off and
+-- the lock goes back on, each only if the mod changed it. No second shuffle. The same after a vote
+-- or an admin shuffled the teams during the counter.
+--
 -- The shuffle follows Shine's settings: what it does when a vote passes in the pregame, who it
 -- leaves alone, how it blocks team swaps. With AutoShuffleAtRoundStart on, a passed vote would only
 -- switch that off, so the teams are shuffled the way sh_enablerandom does.
@@ -27,6 +34,7 @@ local kConfigFile = "SSM_AutoShuffle.json"
 local kDefaultConfig = { Enabled = false, Seconds = 10 }
 
 local kCheckSeconds = 0.25
+local kStepOutSeconds = 3
 local kPluginNames = { "voterandom", "voterandomv2" }
 
 local Config = LoadConfigFile(kConfigFile, kDefaultConfig, true)
@@ -39,6 +47,14 @@ local endsAt                -- when the running counter ends; nil when none runs
 local shuffleTimeAtStart    -- the plugin's LastShuffleTime when the counter started
 local queuedAtStart         -- whether a shuffle was already queued then
 local done = false          -- this round had its shuffle, or will not have one
+
+-- After the shuffle (v1.7b).
+local shuffled = false      -- this pregame's teams were shuffled, by the counter or meanwhile
+local armed = false         -- both chairs have been taken since
+local emptySince            -- when a chair went empty; nil while both are taken
+local steppedOut = false    -- a commander stepped out and the change is in place
+local talkByUs = false      -- all talk was turned on for it
+local lockByUs = false      -- the lock was lifted for it
 
 local function Log(text)
     Shared.Message("[NS2 SUD] auto shuffle: " .. text)
@@ -113,6 +129,92 @@ local function AllTalkOff()
     end
 end
 
+-- Lockteams v2, if it is loaded and enabled.
+local function GetLockTeams()
+    local lockTeams = Shine and Shine.Plugins and Shine.Plugins.lockteamsv2
+    if lockTeams and lockTeams.Enabled then
+        return lockTeams
+    end
+end
+
+local function ResetStepOut()
+    shuffled, armed, emptySince, steppedOut, talkByUs, lockByUs = false, false, nil, false, false, false
+end
+
+local function Shuffled()
+    ResetStepOut()
+    shuffled = true
+end
+
+-- One line to everyone about what changed, if anything.
+local function SayChange(prefix, talk, lock)
+    if talk and lock then
+        SayToEveryone(prefix .. "_both")
+    elseif talk then
+        SayToEveryone(prefix .. "_alltalk")
+    elseif lock then
+        SayToEveryone(prefix .. "_lock")
+    end
+end
+
+local function Changes(talk, lock, talkText, lockText)
+    local parts = {}
+    if talk then parts[#parts + 1] = talkText end
+    if lock then parts[#parts + 1] = lockText end
+    return #parts > 0 and (", " .. table.concat(parts, ", ")) or ", nothing to change"
+end
+
+local function StepOut()
+    -- Marked first: an error must not be repeated every check.
+    steppedOut = true
+    talkByUs = SSM.AllTalkOn ~= nil and SSM.AllTalkOn("a commander left the chair") == true
+    local lockTeams = GetLockTeams()
+    if lockTeams and lockTeams.TeamLock then
+        -- The plugin's flag, as its unlock does, without its English-only line: ours says it.
+        lockTeams.TeamLock = false
+        if type(lockTeams.JoinAttempts) == "table" then
+            lockTeams.JoinAttempts = {}
+        end
+        lockByUs = true
+    end
+    SayChange("autoshuffle_out", talkByUs, lockByUs)
+    Log("a commander left the chair after the shuffle" .. Changes(talkByUs, lockByUs, "all talk on", "teams unlocked"))
+end
+
+local function BothBack()
+    local talk = talkByUs and SSM.AllTalkOff ~= nil and SSM.AllTalkOff("both commanders back") == true
+    local lock = false
+    local lockTeams = GetLockTeams()
+    if lockByUs and lockTeams and not lockTeams.TeamLock then
+        lockTeams.TeamLock = true
+        lock = true
+    end
+    steppedOut, talkByUs, lockByUs = false, false, false
+    SayChange("autoshuffle_back", talk, lock)
+    Log("both commanders back" .. Changes(talk, lock, "all talk off", "teams locked"))
+end
+
+local function WatchStepOut(now, bothSeated)
+    if not shuffled then
+        return
+    end
+    if bothSeated then
+        emptySince = nil
+        armed = true
+        if steppedOut then
+            BothBack()
+        end
+        return
+    end
+    if not armed or steppedOut then
+        return
+    end
+    emptySince = emptySince or now
+    if now - emptySince >= kStepOutSeconds then
+        StepOut()
+    end
+end
+
 local function Stop(key, ...)
     endsAt = nil
     if key then
@@ -136,15 +238,18 @@ local function Update(now)
             Log("dropped, the round is starting")
         end
         done = not ended
+        ResetStepOut()
         return
     end
 
     local humans, bothSeated = CountPlayers()
     if humans == 0 then
         done, endsAt = false, nil
+        ResetStepOut()
         return
     end
     if done then
+        WatchStepOut(now, bothSeated)
         return
     end
 
@@ -170,6 +275,7 @@ local function Update(now)
     if plugin.LastShuffleTime ~= shuffleTimeAtStart or (plugin.ShuffleOnNextRound and not queuedAtStart) then
         done = true
         Stop()
+        Shuffled()
         AllTalkOff()
         Log("teams already shuffled during the counter")
         return
@@ -189,6 +295,7 @@ local function Update(now)
         done = true
         Stop()
         Shuffle(plugin)
+        Shuffled()
         AllTalkOff()
         Log("teams shuffled")
     end

@@ -7,7 +7,8 @@
 --   * On when the game sends everyone to the ready room after a round, and when a map loads, if it
 --     is off. Until v1.7 it was on as soon as the round ended, which the author found too soon.
 --   * Only turned off by the mod when Auto Shuffle has shuffled the teams (v1.7). Otherwise an
---     admin does that with !alltalk.
+--     admin does that with !alltalk. Auto Shuffle also turns it on when a commander steps out
+--     after the shuffle, and off again when both chairs are taken (v1.7b).
 --   * Not on Thunderdome: Thunderdome games are set up by their lobby.
 --   * Needs Shine with its basecommands plugin (where all talk lives). Without it nothing happens.
 --
@@ -46,18 +47,19 @@ local function GetPlugin()
     end
 end
 
--- Turns all talk on if it is off. Returns false only while Shine's plugin is not there yet.
+-- Turns all talk on if it is off. Returns false only while Shine's plugin is not there yet, and
+-- second whether it was turned on now.
 local function TurnOn(reason)
     if not settings.Enabled or GetIsThunderdome() then
-        return true
+        return true, false
     end
 
     local plugin = GetPlugin()
     if not plugin then
-        return false
+        return false, false
     end
     if plugin:IsAllTalkEnabled("AllTalk") then
-        return true
+        return true, false
     end
 
     -- true: not saved to Shine's config file.
@@ -67,7 +69,7 @@ local function TurnOn(reason)
         plugin:NotifyAllTalkState("AllTalk", true)
     end
     Log("on (" .. reason .. ")")
-    return true
+    return true, true
 end
 
 local function SafeTurnOn(reason)
@@ -97,24 +99,38 @@ oldUpdateToReadyRoom = Class_ReplaceMethod("NS2Gamerules", "UpdateToReadyRoom", 
 end)
 
 -- For Auto Shuffle: off until the next of the moments above. Shine says so when it was on.
+-- Returns whether it was turned off now.
 function SSM.AllTalkOff(reason)
     if not settings.Enabled or GetIsThunderdome() then
-        return
+        return false
     end
-    local ok, err = pcall(function()
+    local ok, result = pcall(function()
         local plugin = GetPlugin()
         if not plugin or not plugin:IsAllTalkEnabled("AllTalk") then
-            return
+            return false
         end
         plugin:SetAllTalkEnabled("AllTalk", false, true)
         if plugin.NotifyAllTalkState then
             plugin:NotifyAllTalkState("AllTalk", false)
         end
         Log("off (" .. reason .. ")")
+        return true
     end)
     if not ok then
-        Log("error: " .. tostring(err))
+        Log("error: " .. tostring(result))
+        return false
     end
+    return result
+end
+
+-- For Auto Shuffle (v1.7b): on, as after a round. Returns whether it was turned on now.
+function SSM.AllTalkOn(reason)
+    local ok, ready, changed = pcall(TurnOn, reason)
+    if not ok then
+        Log("error: " .. tostring(ready))
+        return false
+    end
+    return changed == true
 end
 
 -- Map load: once Shine's plugin is there, or give up after kMapLoadWaitSeconds.

@@ -655,6 +655,19 @@ talk off.
 - Once per round: cleared when a round is won or drawn (not by a reset: the replay keeps its teams) or
   the server has no humans.
 - `AutoShuffleAtRoundStart` on (a passed vote would only toggle it): shuffles as `sh_enablerandom`.
+- **A commander backing out (v1.7b, author 2026-12-04, "akin to one of the comms backing out of the
+  decision"):** after the shuffle (ours, or a vote/admin one during the counter) and before the round
+  starts, a team without a human commander for 3 s (`kStepOutSeconds`; chair, team or server left)
+  turns all talk on (`SSM.AllTalkOn`) and lifts Lockteams v2's lock if it is on. **The teams stay as
+  they are** (the author: "it's just the teams would be unlocked and alltalk would be on to help
+  coordinate"). Both chairs taken again: all talk off and the lock back on, each only if the mod
+  changed it (`talkByUs`/`lockByUs`), no second shuffle. Repeats each time. Watched only once both
+  chairs have been taken since the shuffle (`armed`), so a shuffle that moved a commander, or Shine's
+  `IgnoreCommanders` off, does not set it off at once. The round starting leaves things as they are
+  and stops the watch; a reset and replayed round is not watched. One line to everyone naming only
+  what changed (six texts); nothing changed: no line, logged. The lock is lifted on the plugin's
+  `TeamLock` flag (and `JoinAttempts` cleared, as its `UnlockTeams` does) without Lockteams' own
+  English-only line.
 
 ### How it works
 
@@ -673,6 +686,7 @@ talk off.
 
 ## Open threads (remind the author)
 
+- **v1.7b built 2026-12-04 on `feat/step-out`** (from `main` = v1.7a), not published or tried in game: a commander leaving the chair after Auto Shuffle turns all talk on and unlocks Lockteams, both back on when both chairs are taken again (see Auto Shuffle). Needs Auto Shuffle on, so only the 8v8 for now. To see in game: the 3 s, the lines, Shine's all talk lines, Lockteams' lock flag being enough to block joins again.
 - **v1.7a released 2026-12-04** (Workshop 03:34 UTC, change note "V 1.7a handling for off the chair comms", tag `v1.7a`), not yet tried in game: the SUD Queue's commander and over-limit fixes (see Join Pool). Reported by the Server Administration session from the 8v8's 4 Dec tram round; the author picked fixes 1 and 2, not the joiner skill cap.
 - **v1.7 published and tagged 2026-12-03** (`9f11d2e`, merged into `main`; Workshop updated 05:43 UTC, change note "V 1.7"): Auto Shuffle, and all talk going on at the move to the ready room. **Auto Shuffle on on the 8v8 since 2026-12-03 05:58 UTC** (Server Administration session, with the author's OK there: `SSM_AutoShuffle.json` `{"Enabled":true,"Seconds":10}`, map reloaded, log line "auto shuffle: on"). The 8v8's values then: Shine tournamentmode on (CountdownTime 15, EveryoneReady false, ForceTeams true), pregame plugin off; voterandom on (IgnoreCommanders true, AutoShuffleAtRoundStart false, MinPlayers Shine's default, PreGame policy INSTANT, enforcement NONE); all talk forced on at service start. Tournamentmode only counts down once both commanders `!ready`, and its 15 s countdown keeps the state in pregame, so commanders readying within the 10 s get the shuffle during that countdown; ForceTeams only puts reconnecting players back on the team they last joined (after the shuffle). The author expected the countdown on the 8v8 on 2026-12-02 while it still ran v1.63. To see in game: the lines, both commanders staying seated, all talk off after the shuffle and on at the ready room move.
 - **v1.63 published and tagged 2026-12-02** (`83582c1`, merged into `main`; Workshop updated 05:26 UTC, change note "v 1.63", Steam's copy identical to `output/`; first built as v1.62a): ready for the gap (see Uneven fill). Asked by the author through the Server Administration session after a live 8v7. To see in game: an F4 joiner during a gap picked without `!readyq`, F4 readying a player queued before, a held-body takeover, no admin online.
@@ -806,11 +820,15 @@ Parked or dropped (2026-11-16):
   the pause is allowed or with `KeepCommandersInPublicGames` (v1.5), what the Join Pool reads (v1.61a). 76 checks. Not the engine hand-over
   itself.
 - `lua test/alltalk.lua`: on at map load and at the move to the ready room (not at round end),
-  Shine's line only when it changes, not saved, an admin's off kept until then, `AllTalkOff`, the
-  plugin enabling late or never, Thunderdome, no Shine, the off switch. 28 checks.
+  Shine's line only when it changes, not saved, an admin's off kept until then, `AllTalkOff` and
+  `AllTalkOn` (v1.7b) with what they return, the plugin enabling late or never, Thunderdome, no
+  Shine, the off switch. 37 checks.
 - `lua test/autoshuffle.lua`: when the counter starts, stops and starts over, what it runs, once per
   round, resets, other shuffles, minimum players, password, Thunderdome, plugins, errors,
-  `!noshuffle`, settings, languages. 85 checks.
+  `!noshuffle`, settings, languages, and a commander leaving after the shuffle (v1.7b: the 3 s, who
+  is told, the lock and all talk each way, only what changed, again and again, disconnects, a chair
+  empty since the shuffle, the round starting, a reset round, Lockteams disabled or missing, a vote
+  shuffle, languages). 129 checks.
 - `lua test/skillrequirement.lua`: defaults (off), who is held (tiers, rookie, adagrad cap, MinTier),
   exemptions (user list, permission, bots), password and Thunderdome, Hive skill loading and never
   loading, the ready-room move, the country lookup (request, allowed, other, no lookup for T4,
@@ -841,6 +859,6 @@ Dragon's NSL Mod is whitelisted and does the same, and Dragon is no longer aroun
 
 ## Versioning
 
-Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, released inside v1.62; v1.62 (the author's number): the Player Menu, released 2026-11-30; v1.63 (the author's number): whoever joins the SUD Queue during a gap is ready, F4 readies those queued before, released 2026-12-02; v1.7: Auto Shuffle, and all talk on at the move to the ready room, released 2026-12-03; v1.7a: the SUD Queue counts the nominated commander at commander skill out of the chair, and refuses pairs tipping a far-apart gap past the limit the other way, released 2026-12-04). Tag
+Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, released inside v1.62; v1.62 (the author's number): the Player Menu, released 2026-11-30; v1.63 (the author's number): whoever joins the SUD Queue during a gap is ready, F4 readies those queued before, released 2026-12-02; v1.7: Auto Shuffle, and all talk on at the move to the ready room, released 2026-12-03; v1.7a: the SUD Queue counts the nominated commander at commander skill out of the chair, and refuses pairs tipping a far-apart gap past the limit the other way, released 2026-12-04; v1.7b (the author's number): a commander leaving the chair after Auto Shuffle turns all talk back on and unlocks the teams until both chairs are taken again, built 2026-12-04). Tag
 `vX.Y` (annotated, `"vX.Y - Workshop release"`) only after the author says the Workshop publish
 is live.
