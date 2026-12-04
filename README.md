@@ -248,9 +248,11 @@ During a live 6v6 or 7v7 round, players waiting to get in no longer need an admi
   the two are asked privately to type **`!readyq`** within 30 seconds. Their game window flashes on
   the taskbar.
 - Team averages: fielders at their field skill for that team, commanders at their commander skill
-  for that team. Marine and alien skill differ per player, so every pair is tried both ways round;
-  the pair and way round that leaves the smallest difference wins. If the game is already further
-  apart than 75, a pair that brings it closer is allowed.
+  for that team. From v1.7a the commander is the one the game rates as commander for the round,
+  also while they are out of the hive or command station. Marine and alien skill differ per
+  player, so every pair is tried both ways round; the pair and way round that leaves the smallest
+  difference wins. If the game is already further apart than 75, a pair that brings it closer is
+  allowed, but not one that tips it past 75 the other way (v1.7a).
 - Once both typed `!readyq`, the pair is checked again against the teams as they are then and put
   in. They join like anyone else (respawn queue, no instant spawn). The lock is lifted for those
   two joins and put straight back, without a chat message.

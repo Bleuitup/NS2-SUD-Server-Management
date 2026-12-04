@@ -14,8 +14,11 @@
 --     take over. Any held body (or bot) on a team pauses the pool the same way.
 --   * Team averages: fielders at their field skill for that team, the commander at their
 --     commander skill for that team (the game's own formulas). Joiners come in as fielders.
+--     The commander is the one the game rates as such for the round (v1.7a): also while they are
+--     out of the hive or command station, as alien commanders often are.
 --   * The gap after the pair joins must be within MaxDifference (75), or, when the game is already
---     further apart than that, smaller than it is now.
+--     further apart than that, smaller than it is now and not past the limit on the other side
+--     (v1.7a).
 --   * Of all possible pairs, both ways round, the one with the smallest gap afterwards is picked.
 --     Queue order only breaks ties.
 --   * Everyone else gets one line naming the pair and the gap before and after; each of the two
@@ -234,10 +237,31 @@ local function FieldSkill(player, team)
     return team == kTeam1Index and skill + offset or skill - offset
 end
 
--- What a player on a team counts for: commanders at their commander skill for that team
--- (ScoringMixin:GetCommanderTeamSkill), everyone else at their field skill.
-local function TeamMemberSkill(player, team)
-    if player.isa and player:isa("Commander") and player.GetCommanderTeamSkill then
+-- The team's commander for the round (v1.7a, author 2026-12-04, after a hopping alien commander
+-- counted at field skill swung a 7v7 gap by about 300). Build 345's PlayerRanking keeps whoever
+-- took the chair as the nominated commander until they are ejected, leave the team, disconnect or
+-- the round ends; logging out of the hive or command station does not change it. nil when the
+-- game has none (or an older build without it).
+local function NominatedCommander(gamerules, teamNumber)
+    local ranking = gamerules and gamerules.playerRanking
+    local nominated = ranking and ranking.nominatedCommander
+    return type(nominated) == "table" and nominated[teamNumber] or nil
+end
+
+local function IsSameClient(a, b)
+    if a == b then
+        return true
+    end
+    local ok, same = pcall(function() return a:GetUserId() ~= 0 and a:GetUserId() == b:GetUserId() end)
+    return ok and same == true
+end
+
+-- What a player on a team counts for: the commander (in the chair, or the nominated one out of
+-- it) at their commander skill for that team (ScoringMixin:GetCommanderTeamSkill), everyone else
+-- at their field skill.
+local function TeamMemberSkill(player, team, client, nominee)
+    local commands = (player.isa and player:isa("Commander")) or (nominee ~= nil and IsSameClient(client, nominee))
+    if commands and player.GetCommanderTeamSkill then
         return player:GetCommanderTeamSkill()
     end
     return FieldSkill(player, team)
@@ -252,6 +276,7 @@ local function ReadTeam(gamerules, teamNumber, skipHeld)
     end
     local info = { size = 0, total = 0 }
     local ok = true
+    local nominee = NominatedCommander(gamerules, teamNumber)
     team:ForEachPlayer(function(player)
         local client = Server.GetOwner(player)
         if skipHeld and client and SSM.SavedPlayers_IsPlaceholder and SSM.SavedPlayers_IsPlaceholder(client) then
@@ -261,7 +286,7 @@ local function ReadTeam(gamerules, teamNumber, skipHeld)
             ok = false
             return
         end
-        local skill = TeamMemberSkill(player, teamNumber)
+        local skill = TeamMemberSkill(player, teamNumber, client, nominee)
         if not skill then
             ok = false
             return
@@ -289,10 +314,15 @@ local function FormatGap(language, gap)
 end
 SSM.JoinPool_FormatGap = FormatGap
 
--- Whether a pair moving the gap from `before` to `after` is allowed.
+-- Whether a pair moving the gap from `before` to `after` is allowed: within the limit, or, when
+-- the game is already further apart, smaller than now without ending past the limit on the other
+-- side (v1.7a: -287 Aliens to +148 Marines was allowed).
 local function IsAcceptable(before, after)
     local limit = Config.MaxDifference
-    return math.abs(after) <= limit or (math.abs(before) > limit and math.abs(after) < math.abs(before))
+    if math.abs(after) <= limit then
+        return true
+    end
+    return math.abs(before) > limit and math.abs(after) < math.abs(before) and (after > 0) == (before > 0)
 end
 
 -- Player slots: someone in the ready room already holds one; a spectator needs a free one, and

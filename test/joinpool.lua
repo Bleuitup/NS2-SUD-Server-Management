@@ -166,6 +166,7 @@ local function Reset(defaults, config)
     nextId, MaxPlayers, Reserved, Started = 0, 16, 0, true
     LockTeams.TeamLock = true
     Gamerules.failJoinTeam = nil
+    Gamerules.playerRanking = nil
     SSM = nil
     NS2Gamerules.JoinTeam = BaseJoinTeam
     for _, file in ipairs(kSharedFiles) do dofile(file) end
@@ -338,6 +339,45 @@ p1 = NewPlayer("P1", kSpectatorIndex, 1000); p2 = NewPlayer("P2", kSpectatorInde
 Say(p1, "!joinq"); Say(p2, "!joinq"); Run(1.5)
 prop = SSM.JoinPool_GetProposal()
 check(prop and math.abs(prop.before - (-100)) < 1e-6, "commander counted at commander skill")
+
+-- The nominated commander out of the chair still counts at commander skill (v1.7a).
+local function NominatedCase(nominate)
+    Reset(); m, a = Teams(6)
+    a[1].skill = 1600; a[1].commSkill = 400   -- out of the hive: no Commander class
+    Gamerules.playerRanking = { nominatedCommander = {} }
+    nominate(a[1])
+    p1 = NewPlayer("P1", kSpectatorIndex, 1000); p2 = NewPlayer("P2", kSpectatorIndex, 1000)
+    Say(p1, "!joinq"); Say(p2, "!joinq"); Run(1.5)
+    return SSM.JoinPool_GetProposal()
+end
+-- Aliens: as commander (5*1000 + 400)/6 = 900, gap +100; as fielder (5*1000 + 1600)/6 = 1100, gap -100.
+prop = NominatedCase(function(p) Gamerules.playerRanking.nominatedCommander[kTeam2Index] = p.client end)
+check(prop and math.abs(prop.before - 100) < 1e-6, "nominated commander out of the hive: commander skill (v1.7a)")
+prop = NominatedCase(function(p)
+    Gamerules.playerRanking.nominatedCommander[kTeam2Index] = { GetUserId = function() return p.client.steamId end }
+end)
+check(prop and math.abs(prop.before - 100) < 1e-6, "nominated commander matched by NS2 ID")
+prop = NominatedCase(function(p) Gamerules.playerRanking.nominatedCommander[kTeam1Index] = p.client end)
+check(prop and math.abs(prop.before - (-100)) < 1e-6, "nominated for the other team: field skill")
+prop = NominatedCase(function() end)
+check(prop and math.abs(prop.before - (-100)) < 1e-6, "no nominated commander, nobody in the chair: field skill")
+prop = NominatedCase(function() Gamerules.playerRanking = nil end)
+check(prop and math.abs(prop.before - (-100)) < 1e-6, "no playerRanking (older build): chair only")
+prop = NominatedCase(function(p) Gamerules.playerRanking.nominatedCommander[kTeam2Index] = { GetUserId = function() error("gone") end } end)
+check(prop and math.abs(prop.before - (-100)) < 1e-6, "a broken nominee entry: field skill, no error")
+
+-- Over the limit: a pair may close the gap but not tip it past the limit the other way (v1.7a).
+Reset(); m, a = Teams(6, 1000, 1300)   -- gap -300
+p1 = NewPlayer("Big", kSpectatorIndex, 3000); p2 = NewPlayer("Small", kSpectatorIndex, 150)
+Say(p1, "!joinq"); Say(p2, "!joinq"); Run(1.5)
+-- Big marine, Small alien: (9000 - 7950)/7 = +150 (other side, past 75); the other way -664.
+check(SSM.JoinPool_GetProposal() == nil, "far-apart game: a pair tipping it past the limit the other way is refused")
+Reset(); m, a = Teams(6, 1000, 1300)
+p1 = NewPlayer("Big", kSpectatorIndex, 2300); p2 = NewPlayer("Small", kSpectatorIndex, 150)
+Say(p1, "!joinq"); Say(p2, "!joinq"); Run(1.5)
+-- (8300 - 7950)/7 = +50: past zero but within the limit.
+prop = SSM.JoinPool_GetProposal()
+check(prop and math.abs(prop.after - 50) < 1e-6, "far-apart game: tipping to the other side within the limit is allowed")
 
 -- Team sizes: 7v7 runs, 8v8 and 5v5 do not, uneven does not.
 for _, case in ipairs({ { 7, 7, true }, { 8, 8, false }, { 5, 5, false } }) do
