@@ -31,6 +31,10 @@
 --     could not spawn. The original gets the resources back when they rejoin, as in the game.
 --   * A held body has its own scoreboard entry, "[D/C] Name" (v1.3c); a takeover swaps it for
 --     the person's.
+--   * Nobody human on the server for kEmptyServerSeconds: every held body is let go (author,
+--     2026-12-05). On 4 Dec a 2v0 round on the 8v8 never ended, and the two bodies it held kept the
+--     server counting 2 players for about 21 hours, so its auto-stop never ran. With nobody on,
+--     nobody can take a body over; the wait still lets a lone player drop and reconnect.
 --   * A commander is only kept where the game can pause (Thunderdome, passworded) (v1.5, author
 --     2026-11-26). Elsewhere a held commander blocks the chair or hive with nobody to pause the
 --     game, so the game removes them as usual and someone else can take command at once. Whatever
@@ -286,7 +290,7 @@ end)
 -- A held body that died is let go (v1.3c): a corpse is no place to take. Its slot opens as for
 -- any dead player, and the original gets the body's resources back when they rejoin that team,
 -- the way the game keeps them for anyone who leaves.
-local function ReleaseHeld(ownerId)
+local function ReleaseHeld(ownerId, why)
     local held = Held[ownerId]
     if not held then
         return
@@ -305,7 +309,7 @@ local function ReleaseHeld(ownerId)
     end
 
     Server.DisconnectClient(held.client)
-    Log(string.format("let go of %s's body (died, %s)", held.name, kTeamNames[held.team]))
+    Log(string.format("let go of %s's body (%s, %s)", held.name, why, kTeamNames[held.team]))
 end
 
 local function IsDead(player)
@@ -315,12 +319,55 @@ end
 local kDeadCheckSeconds = 0.5
 local lastDeadCheck = -math.huge
 
+-- Nobody human on the server this long: every held body is let go.
+local kEmptyServerSeconds = 120
+local emptySince
+
+local function HasHumans()
+    local found = false
+    Server.ForAllPlayers(function(player)
+        local client = Server.GetOwner(player)
+        if client and not client:GetIsVirtual() then
+            found = true
+        end
+    end)
+    return found
+end
+
+local function ReleaseAll(why)
+    local owners = {}
+    for ownerId in pairs(Held) do
+        owners[#owners + 1] = ownerId
+    end
+    for i = 1, #owners do
+        local ok, err = pcall(ReleaseHeld, owners[i], why)
+        if not ok then
+            Log("error letting go of a body: " .. tostring(err))
+        end
+    end
+end
+
 Event.Hook("UpdateServer", function()
     local now = Shared.GetTime()
-    if now - lastDeadCheck < kDeadCheckSeconds or next(Held) == nil then
+    if next(Held) == nil then
+        emptySince = nil
+        return
+    end
+    if now - lastDeadCheck < kDeadCheckSeconds then
         return
     end
     lastDeadCheck = now
+
+    if HasHumans() then
+        emptySince = nil
+    else
+        emptySince = emptySince or now
+        if now - emptySince >= kEmptyServerSeconds then
+            emptySince = nil
+            ReleaseAll("nobody on the server for 2 minutes")
+            return
+        end
+    end
 
     local dead = {}
     for ownerId, held in pairs(Held) do
@@ -330,7 +377,7 @@ Event.Hook("UpdateServer", function()
         end
     end
     for i = 1, #dead do
-        local ok, err = pcall(ReleaseHeld, dead[i])
+        local ok, err = pcall(ReleaseHeld, dead[i], "died")
         if not ok then
             Log("error letting go of a body: " .. tostring(err))
         end
@@ -353,7 +400,7 @@ local function PutIntoBody(client, ownerId, joined)
     end
     -- Died since the last check: let go of it, and the player just joins as they asked.
     if IsDead(body) then
-        ReleaseHeld(ownerId)
+        ReleaseHeld(ownerId, "died")
         return false
     end
 

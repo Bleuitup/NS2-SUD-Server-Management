@@ -211,7 +211,8 @@ On every server, ported from Dragon's NSL Mod.
 - A disconnected player's body keeps its player slot, so the player cap holds: the only way to
   use that slot is to take the body over. Lockteams still blocks joining; `sud_swap` works on
   locked teams.
-- Bodies nobody took are removed when the round resets.
+- Bodies nobody took are removed when the round resets, or once nobody is on the server for 2
+  minutes.
 - **A commander is only kept where the game can pause** (Thunderdome and passworded games, v1.5).
   In a public game a kept commander would block the chair or hive with no pause to wait in, so the
   game removes them as usual and someone else can take command right away. Whatever they had is

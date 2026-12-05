@@ -5,7 +5,8 @@
 -- teams, a Lockteams-style lock, placeholder (virtual) clients. Proves who is kept, taking a body
 -- over by joining, the slot rule, reconnecting straight back in (and Spectator On Connect leaving
 -- them alone), sud_swap's access and results, stats following the person, the round reset, dead
--- players not kept and held bodies let go when they die (v1.3c), and one scoreboard entry per body.
+-- players not kept and held bodies let go when they die (v1.3c), one scoreboard entry per body, and
+-- held bodies let go when nobody human is on the server for 2 minutes.
 -- It says nothing about the real engine hand-over, which only a server shows.
 
 local kSharedFiles = { "source/lua/SSM/Messages.lua", "source/lua/SSM/Strings.lua", "source/lua/SSM/Commands.lua" }
@@ -36,6 +37,7 @@ local Now, SystemStart = 0, 1000000
 local Hooks = {}
 local Sent = {}       -- chat: { client or nil, text }
 local Printed = {}    -- console replies: { client, text }
+local SUDLog = {}     -- the mod's own log lines
 local Players = {}    -- every player entity
 local Infos = {}      -- every scoreboard entry: { player = the player it shows }
 local Admins = {}     -- [steamId] = true
@@ -72,6 +74,7 @@ Shared = {
     Message = function(text)
         if text:find("error") then print("server: " .. text) end
         if not text:find("^%[NS2 SUD%]") then Printed[#Printed + 1] = { client = nil, text = text } end
+        if text:find("^%[NS2 SUD%]") then SUDLog[#SUDLog + 1] = text end
     end
 }
 Event = { Hook = function(name, fn)
@@ -554,6 +557,67 @@ Files["SSM_SavedPlayers.json"] = nil
 LoadServer()
 Gamerules.state = kGameState.Started
 MaxPlayers = savedMaxPlayers
+
+-- ---------------------------------------------------------------------------------------------
+-- Nobody on the server (2026-12-05: a 2v0 round that never ended kept two bodies for 21 hours)
+
+local function Logged(text)
+    for _, line in ipairs(SUDLog) do if line:find(text, 1, true) then return true end end
+    return false
+end
+local function Humans()
+    local list = {}
+    for _, p in ipairs(Players) do if p.client and not p.client.virtual then list[#list + 1] = p.client end end
+    return list
+end
+local function EmptyServer()
+    for _, client in ipairs(Humans()) do Disconnect(client) end
+end
+
+LoadServer()
+Gamerules.state = kGameState.Started
+Players, Infos = {}, {}
+local bleu, rand = Connect(21, "Bleu"), Connect(22, "Rand")
+Join(bleu, 1); Join(rand, 2)
+local bleuBody = bleu.player
+SUDLog = {}
+EmptyServer()
+check(SSM.SavedPlayers_IsHeld(21) and SSM.SavedPlayers_IsHeld(22) and #Humans() == 0, "both kept, nobody human left")
+Run(119)
+check(SSM.SavedPlayers_IsHeld(21) and SSM.SavedPlayers_IsHeld(22), "still kept just under 2 minutes")
+Run(1.5)
+check(not SSM.SavedPlayers_IsHeld(21) and not SSM.SavedPlayers_IsHeld(22), "after 2 minutes with nobody on: both let go")
+check(Body("[D/C] Bleu") == nil and Body("[D/C] Rand") == nil and TeamCount(1) == 0 and TeamCount(2) == 0 and StaleRows() == 0, "the bodies and their entries are gone")
+check(Logged("let go of Bleu's body (nobody on the server for 2 minutes, Marines)") and Logged("let go of Rand's body"), "logged")
+
+-- Back within the 2 minutes: straight back in, and the wait starts over.
+bleu, rand = Connect(21, "Bleu"), Connect(22, "Rand")
+Join(bleu, 1); Join(rand, 2)
+bleuBody = bleu.player
+EmptyServer()
+Run(100)
+bleu = Connect(21, "Bleu")
+check(bleu.player == bleuBody and SSM.SavedPlayers_IsHeld(22), "back in time: into the body, the other still kept")
+Run(150)
+check(SSM.SavedPlayers_IsHeld(22), "while a human is on, nothing is let go")
+Disconnect(bleu)
+Run(119)
+check(SSM.SavedPlayers_IsHeld(21) and SSM.SavedPlayers_IsHeld(22), "the 2 minutes start over when the last one leaves")
+Run(1.5)
+check(not SSM.SavedPlayers_IsHeld(21) and not SSM.SavedPlayers_IsHeld(22), "then both are let go")
+
+-- Someone only watching counts as someone on the server.
+rand = Connect(22, "Rand")
+Join(rand, 2)
+local watcher = Connect(23, "Watcher")
+Disconnect(rand)
+Run(300)
+check(SSM.SavedPlayers_IsHeld(22) and watcher.player.team ~= 1, "a spectator on the server: kept")
+Disconnect(watcher)
+Run(121)
+check(not SSM.SavedPlayers_IsHeld(22), "gone once the spectator leaves too")
+Gamerules:ResetGame()
+Gamerules.state = kGameState.Started
 
 -- ---------------------------------------------------------------------------------------------
 -- Round reset

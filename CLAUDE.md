@@ -280,6 +280,15 @@ one client fix (below).
 - **On every server**, Thunderdome, passworded or not.
 - A team player disconnecting mid-round leaves their player as `[D/C] Name`, held by a virtual
   placeholder client: gear, lifeform, pres, health, chair. Killable. Removed at round reset.
+- **Nobody human on the server for 2 minutes: every held body is let go** (author, 2026-12-05).
+  On 4 Dec a 2v0 tram round on the 8v8 (Join Pool logged "uneven 2v0" at 03:26:54) never ended;
+  Bleu and un random left at 03:32 and were kept, and the server's status counted the two bodies
+  as players (`players=2`) until 00:25 the next night, so its auto-stop never ran. Vanilla ends a
+  Started round within seconds when a team has 0 players, unless cheats are on or
+  `preventGameEnd` is set, so cheats being on is the likely cause (Shine's log for that day not
+  read yet). The check runs with the dead-body check (`kEmptyServerSeconds` 120): no non-virtual
+  client on any player means empty, so a spectator counts and bots or placeholders don't; the wait
+  starts over when someone is on. `ReleaseHeld(ownerId, why)` is shared with the dead-body release.
 - **Only living players are kept; a held body that dies is let go** (author, 2026-11-22, v1.3c).
   Live 8v8, 2026-11-22: godi died at 01:40:07, timed out, was kept at 01:40:15 as a dead Skulk;
   LZZ took it at 01:41:37 (log still said `Skulk`, so it never turned into an AlienSpectator under
@@ -689,6 +698,7 @@ talk off.
 ## Open threads (remind the author)
 
 - **v1.7b built 2026-12-04 on `feat/step-out`** (from `main` = v1.7a), not published or tried in game: a commander leaving the chair after Auto Shuffle turns all talk on and unlocks Lockteams, both back on when both chairs are taken again (see Auto Shuffle). Needs Auto Shuffle on, so only the 8v8 for now. To see in game: the 3 s, the lines, Shine's all talk lines, Lockteams' lock flag being enough to block joins again.
+- **Held bodies let go after 2 minutes with nobody on the server, built 2026-12-05 on `feat/step-out`** (on top of v1.7b, ships with it unless the author splits it), not published or tried in game: after the 8v8 ran about 21 h on two held bodies (see Saved Players). Same day the author asked the Server Administration session to raise the 8v8's `MaxDifference` to 95 in `SSM_JoinPool.json` (a server setting, no code change).
 - **v1.7a released 2026-12-04** (Workshop 03:34 UTC, change note "V 1.7a handling for off the chair comms", tag `v1.7a`), not yet tried in game: the SUD Queue's commander and over-limit fixes (see Join Pool). Reported by the Server Administration session from the 8v8's 4 Dec tram round; the author picked fixes 1 and 2, not the joiner skill cap.
 - **v1.7 published and tagged 2026-12-03** (`9f11d2e`, merged into `main`; Workshop updated 05:43 UTC, change note "V 1.7"): Auto Shuffle, and all talk going on at the move to the ready room. **Auto Shuffle on on the 8v8 since 2026-12-03 05:58 UTC** (Server Administration session, with the author's OK there: `SSM_AutoShuffle.json` `{"Enabled":true,"Seconds":10}`, map reloaded, log line "auto shuffle: on"). The 8v8's values then: Shine tournamentmode on (CountdownTime 15, EveryoneReady false, ForceTeams true), pregame plugin off; voterandom on (IgnoreCommanders true, AutoShuffleAtRoundStart false, MinPlayers Shine's default, PreGame policy INSTANT, enforcement NONE); all talk forced on at service start. Tournamentmode only counts down once both commanders `!ready`, and its 15 s countdown keeps the state in pregame, so commanders readying within the 10 s get the shuffle during that countdown; ForceTeams only puts reconnecting players back on the team they last joined (after the shuffle). The author expected the countdown on the 8v8 on 2026-12-02 while it still ran v1.63. To see in game: the lines, both commanders staying seated, all talk off after the shuffle and on at the ready room move.
 - **v1.63 published and tagged 2026-12-02** (`83582c1`, merged into `main`; Workshop updated 05:26 UTC, change note "v 1.63", Steam's copy identical to `output/`; first built as v1.62a): ready for the gap (see Uneven fill). Asked by the author through the Server Administration session after a live 8v7. To see in game: an F4 joiner during a gap picked without `!readyq`, F4 readying a player queued before, a held-body takeover, no admin online.
@@ -819,7 +829,7 @@ Parked or dropped (2026-11-16):
   Connect leaving them alone, `sud_swap` (access, commander rule, names, swap back with stats),
   round reset, the off switch, dead players not kept and a held body that dies let go with its
   pres kept (v1.3c), one scoreboard entry per body and none left over, commanders only kept where
-  the pause is allowed or with `KeepCommandersInPublicGames` (v1.5), what the Join Pool reads (v1.61a). 76 checks. Not the engine hand-over
+  the pause is allowed or with `KeepCommandersInPublicGames` (v1.5), what the Join Pool reads (v1.61a), held bodies let go after 2 minutes with nobody on the server (the wait, reconnecting in time, starting over, a spectator counting). 87 checks. Not the engine hand-over
   itself.
 - `lua test/alltalk.lua`: on at map load and at the move to the ready room (not at round end),
   Shine's line only when it changes, not saved, an admin's off kept until then, `AllTalkOff` and
