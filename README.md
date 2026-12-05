@@ -245,15 +245,15 @@ During a live 6v6 or 7v7 round, players waiting to get in no longer need an admi
 - Players see it as the **SUD Queue** in chat (since v1.5) and on the scoreboard, in all three
   languages; "join pool" is only this document's and the code's name for it.
 - When two players in the pool can join, one per team, and keep the difference between the team
-  averages within 75 elo, everyone else sees who they are and the difference now and after, and
+  averages within the limit (`MaxDifference`, 95 elo by default; 75 until v1.7b), everyone else sees who they are and the difference now and after, and
   the two are asked privately to type **`!readyq`** within 30 seconds. Their game window flashes on
   the taskbar.
 - Team averages: fielders at their field skill for that team, commanders at their commander skill
   for that team. From v1.7a the commander is the one the game rates as commander for the round,
   also while they are out of the hive or command station. Marine and alien skill differ per
   player, so every pair is tried both ways round; the pair and way round that leaves the smallest
-  difference wins. If the game is already further apart than 75, a pair that brings it closer is
-  allowed, but not one that tips it past 75 the other way (v1.7a).
+  difference wins. If the game is already further apart than the limit, a pair that brings it closer is
+  allowed, but not one that tips it past the limit the other way (v1.7a).
 - Once both typed `!readyq`, the pair is checked again against the teams as they are then and put
   in. They join like anyone else (respawn queue, no instant spawn). The lock is lifted for those
   two joins and put straight back, without a chat message.
@@ -288,7 +288,7 @@ whether someone crashed or left:
   already queued before still have to say so; for them F4 is the same as `!readyq`, as a spectator
   or in the ready room, and never takes them out of the pool. The server log says who got ready
   and how.
-- The ready player who leaves the smallest difference between the team averages is picked. The 75
+- The ready player who leaves the smallest difference between the team averages is picked. The
   limit does not apply. Admins see who it is and the difference after they join.
 - **`!okq`** from any one admin (everyone who can use `sud_joinpool`, on either team) lets them in,
   as a normal join with the lock lifted for it. If the pick or the difference changed since it was
@@ -313,7 +313,7 @@ whether someone crashed or left:
 | --- | --- | --- |
 | `Enabled` | `true` | `false`: the join pool is off |
 | `EnabledOnThunderdome` | `false` | `true` also runs it on Thunderdome games; an admin's `sud_joinpool on` turns it on there for one round |
-| `MaxDifference` | `75` | largest team-average difference a pair may leave |
+| `MaxDifference` | `95` | largest team-average difference a pair may leave (75 until v1.7b; a server file that already has a value keeps it) |
 | `ReadySeconds` | `30` | time the pair has to type `!readyq` |
 | `OfferDelaySeconds` | `30` | no pair is offered before this many seconds into the round, so the best pair of everyone who asked is picked, not the first two |
 | `TeamSizes` | `[6, 7]` | team sizes (per team, both equal) the pool runs at |

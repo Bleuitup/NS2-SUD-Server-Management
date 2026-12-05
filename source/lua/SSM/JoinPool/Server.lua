@@ -16,7 +16,7 @@
 --     commander skill for that team (the game's own formulas). Joiners come in as fielders.
 --     The commander is the one the game rates as such for the round (v1.7a): also while they are
 --     out of the hive or command station, as alien commanders often are.
---   * The gap after the pair joins must be within MaxDifference (75), or, when the game is already
+--   * The gap after the pair joins must be within MaxDifference (95; 75 until v1.7b), or, when the game is already
 --     further apart than that, smaller than it is now and not past the limit on the other side
 --     (v1.7a).
 --   * Of all possible pairs, both ways round, the one with the smallest gap afterwards is picked.
@@ -68,7 +68,7 @@ local kDefaultConfig = {
     Enabled = true,
     -- Off on Thunderdome unless this is true (an admin's sud_joinpool on still works there).
     EnabledOnThunderdome = false,
-    MaxDifference = 75,
+    MaxDifference = 95,   -- 75 until v1.7b (author, 2026-12-05); a server's existing file keeps its own
     ReadySeconds = 30,
     -- No pair is offered before this many seconds into the round, so the first two to type !joinq
     -- do not get in just for being first; the best pair of everyone who asked is picked then.

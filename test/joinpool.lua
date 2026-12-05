@@ -163,6 +163,12 @@ local function Reset(defaults, config)
     if config then
         Files["SSM_JoinPool.json"] = config
     end
+    -- The gap tests were written for a limit of 75 (the default until v1.7b): pinned unless a test
+    -- keeps the defaults or sets its own.
+    local file = Files["SSM_JoinPool.json"]
+    if file and file.MaxDifference == nil then
+        file.MaxDifference = 75
+    end
     nextId, MaxPlayers, Reserved, Started = 0, 16, 0, true
     LockTeams.TeamLock = true
     Gamerules.failJoinTeam = nil
@@ -196,9 +202,12 @@ end
 -- Tests
 
 -- Config file written with the defaults.
-Reset()
-check(Files["SSM_JoinPool.json"] and Files["SSM_JoinPool.json"].MaxDifference == 75, "config written with MaxDifference 75")
+Reset(true)
+check(Files["SSM_JoinPool.json"] and Files["SSM_JoinPool.json"].MaxDifference == 95, "config written with MaxDifference 95 (v1.7b)")
 check(Files["SSM_JoinPool.json"].ReadySeconds == 30, "config ReadySeconds 30")
+Reset(true, { MaxDifference = 75 })
+check(Files["SSM_JoinPool.json"].MaxDifference == 75 and Files["SSM_JoinPool.json"].ReadySeconds == 30,
+    "a server's own 75 is kept, missing keys filled in")
 
 -- Not live: refused.
 Reset(); Started = false
