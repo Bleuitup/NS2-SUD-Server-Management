@@ -62,6 +62,12 @@
 --     since they joined to fill the gap. Those already queued still have to say so, with !readyq
 --     or F4 (spectator or ready room); F4 never takes anyone out of the pool.
 --     The round-start wait is for pairs only.
+--   * v1.8a (author, 2026-12-06, after reading the logs and the joiner's chat): ready players who
+--     are not the pick are told who was picked instead, once per pick; the pick is told every
+--     UnevenRepeatSeconds that they still wait for an admin; unlocking the teams during an
+--     announced search tells everyone not queued that it is paused; for kPlacedGrace (3) seconds
+--     after the queue places someone, their unforced moves to the ready room are refused; player
+--     texts say "the ready room key (default F4)", since the key can be rebound.
 
 local kConfigFile = "SSM_JoinPool.json"
 local kDefaultConfig = {
@@ -452,6 +458,19 @@ local function Flash(client)
     Server.SendNetworkMessage(client, "SSM_JoinPoolAttention", { seconds = Config.ReadySeconds }, true)
 end
 
+-- Ready room key grace (v1.8a, author 2026-12-06, after a player placed by !okq pressed F4 two
+-- seconds later and left the team): for kPlacedGrace seconds after the SUD Queue puts someone on a
+-- team, their unforced moves to the ready room are refused (they are told once). Forced moves (an
+-- admin's, !afkq) still work.
+local kPlacedGrace = 3
+local placedAt = {}   -- [client] = { at = time, told = bool }
+
+local function MarkPlaced(client)
+    if client then
+        placedAt[client] = { at = Shared.GetTime() }
+    end
+end
+
 -- Lockteams ---------------------------------------------------------------------------------
 
 -- Runs `fn` with Lockteams v2's lock lifted if it is on, and puts it back afterwards, even if `fn`
@@ -585,6 +604,8 @@ local function Complete()
 
     RemoveFromPool(proposal.marine)
     RemoveFromPool(proposal.alien)
+    MarkPlaced(marineClient)
+    MarkPlaced(alienClient)
 
     SayToEveryone(nil, "joinpool_done", function(language)
         return marineName, alienName, FormatGap(language, after)
@@ -799,18 +820,36 @@ local function TellPick(best, marines, aliens, short, admins)
     end
 end
 
--- Puts a pick to the admins, and tells the player (and whoever was the pick until now).
+-- Every ready player who is not the pick is told who was picked instead, once per pick (v1.8a,
+-- author 2026-12-06: they were told nothing). This includes whoever was the pick until now.
+local function TellPassedOver(best, short)
+    Uneven.passed = Uneven.passed or {}
+    for _, entry in ipairs(Pool) do
+        local id = entry.steamId
+        if Uneven.ready[id] and id ~= best.steamId and Uneven.passed[id] ~= best.steamId then
+            local client = FindClient(id)
+            if client then
+                Uneven.passed[id] = best.steamId
+                Say(client, "joinpool_uneven_other_pick", best.name, TeamName(SSM.LanguageOf(client), short))
+            end
+        end
+    end
+end
+
+-- Puts a pick to the admins (again every UnevenRepeatSeconds), and tells the player each time
+-- (v1.8a: the repeat tells them they are still waiting) and the ready players passed over.
 local function ShowPick(best, marines, aliens, short, admins, now)
     local old = Uneven.shown
     Uneven.shown = best
     Uneven.nextRepeat = now + Config.UnevenRepeatSeconds
     TellPick(best, marines, aliens, short, admins)
+    local team = TeamName(SSM.LanguageOf(best.client), short)
     if not old or old.steamId ~= best.steamId then
-        if old and PoolIndex(old.steamId) and FindClient(old.steamId) then
-            Say(FindClient(old.steamId), "joinpool_uneven_not_pick")
-        end
-        Say(best.client, "joinpool_uneven_pick_you", TeamName(SSM.LanguageOf(best.client), short))
+        Say(best.client, "joinpool_uneven_pick_you", team)
+    else
+        Say(best.client, "joinpool_uneven_pick_you_still", team)
     end
+    TellPassedOver(best, short)
     Log(string.format("uneven %dv%d: %s is the pick for %s, gap after %.0f%s", marines.size, aliens.size, best.name,
         TeamName("en", short), best.after, best.body and (", takes over " .. best.body.name) or ""))
 end
@@ -828,6 +867,7 @@ local function PlacePick(best, short, admin)
         return false
     end
     RemoveFromPool(best.steamId)
+    MarkPlaced(best.client)
     local adminPlayer = admin and admin:GetControllingPlayer()
     local adminName = adminPlayer and adminPlayer:GetName()
     SayToEveryone(nil, adminName and "joinpool_uneven_done_admin" or "joinpool_uneven_done", function(language)
@@ -943,6 +983,19 @@ end
 local function EvaluateUneven(now)
     local state, marines, aliens, short = ReadSides()
     if state == "off" or state == "even" then
+        -- Unlocked while the search was announced: everyone is told it is paused (v1.8a). The
+        -- queue itself hears it from WatchLock (joinpool_unlocked), so it is left out here.
+        if state == "off" and Uneven and Uneven.announced and LockState() == "open" then
+            local inPool = {}
+            for _, entry in ipairs(Pool) do
+                inPool[entry.steamId] = true
+            end
+            local team = Uneven.short
+            SayToEveryone(inPool, "joinpool_uneven_unlocked", function(language)
+                return TeamName(language, team)
+            end)
+            Log("uneven fill paused: teams unlocked")
+        end
         StopUneven(state == "even")
         return
     end
@@ -1015,6 +1068,9 @@ local function EvaluateUneven(now)
         or (Uneven.shown.body and Uneven.shown.body.owner) ~= (best.body and best.body.owner)
         or now >= Uneven.nextRepeat then
         ShowPick(best, marines, aliens, short, admins, now)
+    else
+        -- Someone who got ready after the pick was shown hears about it now.
+        TellPassedOver(Uneven.shown, short)
     end
 end
 
@@ -1265,6 +1321,22 @@ end
 
 local oldJoinTeam
 oldJoinTeam = Class_ReplaceMethod("NS2Gamerules", "JoinTeam", function(self, player, newTeamNumber, force, ...)
+    -- Just placed by the SUD Queue: the ready room key does nothing for a moment (v1.8a).
+    if newTeamNumber == kTeamReadyRoom and not force and player then
+        local owner = Server.GetOwner(player)
+        local placed = owner and placedAt[owner]
+        local team = player:GetTeamNumber()
+        if placed and (team == kTeam1Index or team == kTeam2Index) then
+            if Shared.GetTime() - placed.at <= kPlacedGrace then
+                if not placed.told then
+                    placed.told = true
+                    Say(owner, "joinpool_placed_grace", kPlacedGrace)
+                end
+                return false
+            end
+            placedAt[owner] = nil
+        end
+    end
     if newTeamNumber ~= kTeamReadyRoom or force or not player or player:GetTeamNumber() ~= kSpectatorIndex then
         return oldJoinTeam(self, player, newTeamNumber, force, ...)
     end
@@ -1329,6 +1401,7 @@ Event.Hook("Console_readyroom", OnReadyRoomCommand)
 Event.Hook("ClientDisconnect", function(client)
     f4Marks[client] = nil
     movedToReadyRoom[client] = nil
+    placedAt[client] = nil
 end)
 
 SSM.AddChatCommand("exitq", function(client)

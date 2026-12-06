@@ -240,9 +240,9 @@ en.team_aliens = "Aliens"
 es.team_aliens = "Aliens"
 pt.team_aliens = "Aliens"
 
-en.cmd_joinq = "Wait in the SUD Queue during a live round with the teams locked (spectators and ready room). As a spectator, F4 does the same"
-es.cmd_joinq = "Esperar en la SUD Queue durante una partida en curso con los equipos bloqueados (espectadores y sala de espera). Como espectador, F4 hace lo mismo"
-pt.cmd_joinq = "Esperar na SUD Queue durante uma partida em andamento com os times travados (espectadores e sala de espera). Como espectador, F4 faz o mesmo"
+en.cmd_joinq = "Wait in the SUD Queue during a live round with the teams locked (spectators and ready room). As a spectator, the ready room key (default F4) does the same"
+es.cmd_joinq = "Esperar en la SUD Queue durante una partida en curso con los equipos bloqueados (espectadores y sala de espera). Como espectador, la tecla de sala de espera (F4 por defecto) hace lo mismo"
+pt.cmd_joinq = "Esperar na SUD Queue durante uma partida em andamento com os times travados (espectadores e sala de espera). Como espectador, a tecla da sala de espera (F4 por padrão) faz o mesmo"
 
 en.cmd_exitq = "Leave the SUD Queue"
 es.cmd_exitq = "Salir de la SUD Queue"
@@ -252,9 +252,9 @@ en.cmd_listq = "Who is in the SUD Queue"
 es.cmd_listq = "Quién está en la SUD Queue"
 pt.cmd_listq = "Quem está na SUD Queue"
 
-en.cmd_ready = "Confirm when the SUD Queue asks you to. When a team is short, F4 does the same"
-es.cmd_ready = "Confirmar cuando la SUD Queue lo pida. Si falta un jugador en un equipo, F4 hace lo mismo"
-pt.cmd_ready = "Confirmar quando a SUD Queue pedir. Se faltar um jogador num time, F4 faz o mesmo"
+en.cmd_ready = "Confirm when the SUD Queue asks you to. When a team is short, the ready room key (default F4) does the same"
+es.cmd_ready = "Confirmar cuando la SUD Queue lo pida. Si falta un jugador en un equipo, la tecla de sala de espera (F4 por defecto) hace lo mismo"
+pt.cmd_ready = "Confirmar quando a SUD Queue pedir. Se faltar um jogador num time, a tecla da sala de espera (F4 por padrão) faz o mesmo"
 
 en.cmd_sud_joinpool = "sud_joinpool on|off: switch the SUD Queue on or off for this round (admins)"
 es.cmd_sud_joinpool = "sud_joinpool on|off: activar o desactivar la SUD Queue en esta partida (admins)"
@@ -301,9 +301,9 @@ es.joinpool_already_f4 = "Ya está en la SUD Queue (%d esperando). Escriba !exit
 pt.joinpool_already_f4 = "Você já está na SUD Queue (%d esperando). Digite !exitq para sair."
 
 -- Every 60 s during a live round, to spectators who are not queued (v1.5).
-en.joinpool_hint = "Want to play? Press F4 or type !joinq to join the SUD Queue and wait for a place."
-es.joinpool_hint = "Para jugar: presione F4 o escriba !joinq y espere un lugar en la SUD Queue."
-pt.joinpool_hint = "Quer jogar? Aperte F4 ou digite !joinq para entrar na SUD Queue e esperar uma vaga."
+en.joinpool_hint = "Want to play? Press the ready room key (default F4) or type !joinq to join the SUD Queue and wait for a place."
+es.joinpool_hint = "Para jugar: presione la tecla de sala de espera (F4 por defecto) o escriba !joinq y espere un lugar en la SUD Queue."
+pt.joinpool_hint = "Quer jogar? Aperte a tecla da sala de espera (F4 por padrão) ou digite !joinq para entrar na SUD Queue e esperar uma vaga."
 
 en.joinpool_hint_no_f4 = "Want to play? Type !joinq to join the SUD Queue and wait for a place."
 es.joinpool_hint_no_f4 = "Para jugar: escriba !joinq y espere un lugar en la SUD Queue."
@@ -514,9 +514,9 @@ en.joinpool_uneven_admin = "Admins: you will be asked to approve who joins, with
 es.joinpool_uneven_admin = "Admins: se les pedirá aprobar quién entra, con !okq."
 pt.joinpool_uneven_admin = "Admins: vamos pedir para vocês aprovarem quem entra, com !okq."
 
-en.joinpool_uneven_ready = "%s need a player. Type !readyq or press F4 within %d seconds if you can join."
-es.joinpool_uneven_ready = "Falta un jugador en %s. Para entrar, escribir !readyq o presionar F4 en los próximos %d segundos."
-pt.joinpool_uneven_ready = "Falta um jogador nos %s. Para entrar, digite !readyq ou aperte F4 nos próximos %d segundos."
+en.joinpool_uneven_ready = "%s need a player. Type !readyq or press the ready room key (default F4) within %d seconds if you can join."
+es.joinpool_uneven_ready = "Falta un jugador en %s. Para entrar, escribir !readyq o presionar la tecla de sala de espera (F4 por defecto) en los próximos %d segundos."
+pt.joinpool_uneven_ready = "Falta um jogador nos %s. Para entrar, digite !readyq ou aperte a tecla da sala de espera (F4 por padrão) nos próximos %d segundos."
 
 en.joinpool_uneven_ready_no_f4 = "%s need a player. Type !readyq within %d seconds if you can join."
 es.joinpool_uneven_ready_no_f4 = "Falta un jugador en %s. Para entrar, escribir !readyq en los próximos %d segundos."
@@ -530,9 +530,9 @@ en.joinpool_uneven_ready_ok = "You are ready. The player who keeps the teams clo
 es.joinpool_uneven_ready_ok = "Listo. Entra quien deje los equipos más parejos."
 pt.joinpool_uneven_ready_ok = "Pronto. Entra quem deixar os times mais equilibrados."
 
-en.joinpool_uneven_queue_first = "Join the SUD Queue first: press F4 or type !joinq from spectator or the ready room."
-es.joinpool_uneven_queue_first = "Primero hay que entrar a la SUD Queue: F4 o !joinq, como espectador o en la sala de espera."
-pt.joinpool_uneven_queue_first = "Entre primeiro na SUD Queue: F4 ou !joinq, como espectador ou na sala de espera."
+en.joinpool_uneven_queue_first = "Join the SUD Queue first: press the ready room key (default F4) or type !joinq from spectator or the ready room."
+es.joinpool_uneven_queue_first = "Primero hay que entrar a la SUD Queue: tecla de sala de espera (F4 por defecto) o !joinq, como espectador o en la sala de espera."
+pt.joinpool_uneven_queue_first = "Entre primeiro na SUD Queue: tecla da sala de espera (F4 por padrão) ou !joinq, como espectador ou na sala de espera."
 
 en.joinpool_uneven_pick = "Teams are %dv%d. %d ready in the SUD Queue. %s is the closest elo match for %s. Team average difference after joining: %s."
 es.joinpool_uneven_pick = "Los equipos están %dv%d. %d listos en la SUD Queue. %s es quien mejor encaja por elo en %s. Diferencia promedio entre equipos después de entrar: %s."
@@ -550,9 +550,25 @@ en.joinpool_uneven_pick_you = "You are the closest match for %s. Waiting for an 
 es.joinpool_uneven_pick_you = "Es quien mejor encaja en %s. Falta que un admin lo apruebe."
 pt.joinpool_uneven_pick_you = "Você é quem melhor encaixa nos %s. Falta um admin aprovar."
 
-en.joinpool_uneven_not_pick = "Another player is the closest match now. You stay in the SUD Queue."
-es.joinpool_uneven_not_pick = "Ahora otro jugador encaja mejor. Sigue en la SUD Queue."
-pt.joinpool_uneven_not_pick = "Agora outro jogador encaixa melhor. Você continua na SUD Queue."
+-- Repeated every UnevenRepeatSeconds while the admins have not approved (v1.8a).
+en.joinpool_uneven_pick_you_still = "You are still the closest match for %s. Waiting for an admin to approve."
+es.joinpool_uneven_pick_you_still = "Sigue siendo quien mejor encaja en %s. Falta que un admin lo apruebe."
+pt.joinpool_uneven_pick_you_still = "Você continua sendo quem melhor encaixa nos %s. Falta um admin aprovar."
+
+-- To ready players who are not the pick, once per pick (v1.8a).
+en.joinpool_uneven_other_pick = "%s is a closer elo match for %s and was picked instead of you. You stay in the SUD Queue."
+es.joinpool_uneven_other_pick = "%s encaja mejor por elo en %s y fue elegido en su lugar. Sigue en la SUD Queue."
+pt.joinpool_uneven_other_pick = "%s encaixa melhor por elo nos %s e foi escolhido no seu lugar. Você continua na SUD Queue."
+
+-- To everyone not queued, when the teams are unlocked during an announced search (v1.8a).
+en.joinpool_uneven_unlocked = "The teams were unlocked, so the search for a player for %s is paused until they are locked again."
+es.joinpool_uneven_unlocked = "Se desbloquearon los equipos, así que la búsqueda de un jugador para %s queda en pausa hasta que se vuelvan a bloquear."
+pt.joinpool_uneven_unlocked = "Os times foram destravados, então a busca de um jogador para os %s fica pausada até travarem de novo."
+
+-- Ready room key pressed within the grace after the SUD Queue placed them (v1.8a).
+en.joinpool_placed_grace = "You were just put on a team, so the ready room key does nothing for %d seconds."
+es.joinpool_placed_grace = "Acaba de entrar a un equipo, así que la tecla de sala de espera no hace nada durante %d segundos."
+pt.joinpool_placed_grace = "Você acabou de entrar em um time, então a tecla da sala de espera não faz nada por %d segundos."
 
 en.joinpool_uneven_none = "Nobody in the SUD Queue is ready to join yet."
 es.joinpool_uneven_none = "Todavía no hay nadie listo para entrar en la SUD Queue."
@@ -562,9 +578,9 @@ en.joinpool_uneven_no_slot = "Players in the SUD Queue are ready, but there is n
 es.joinpool_uneven_no_slot = "Hay jugadores listos en la SUD Queue, pero no queda ningún slot de jugador libre."
 pt.joinpool_uneven_no_slot = "Há jogadores prontos na SUD Queue, mas não há slot de jogador livre."
 
-en.joinpool_uneven_hint = "%s need a player. Press F4 or type !joinq to join the SUD Queue."
-es.joinpool_uneven_hint = "Falta un jugador en %s. Presione F4 o escriba !joinq para entrar a la SUD Queue."
-pt.joinpool_uneven_hint = "Falta um jogador nos %s. Aperte F4 ou digite !joinq para entrar na SUD Queue."
+en.joinpool_uneven_hint = "%s need a player. Press the ready room key (default F4) or type !joinq to join the SUD Queue."
+es.joinpool_uneven_hint = "Falta un jugador en %s. Presione la tecla de sala de espera (F4 por defecto) o escriba !joinq para entrar a la SUD Queue."
+pt.joinpool_uneven_hint = "Falta um jogador nos %s. Aperte a tecla da sala de espera (F4 por padrão) ou digite !joinq para entrar na SUD Queue."
 
 en.joinpool_uneven_hint_no_f4 = "%s need a player. Type !joinq to join the SUD Queue."
 es.joinpool_uneven_hint_no_f4 = "Falta un jugador en %s. Escriba !joinq para entrar a la SUD Queue."
