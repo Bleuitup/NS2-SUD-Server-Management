@@ -15,6 +15,11 @@
 --   * The round's own countdown starting first drops the counter, and nothing is shuffled.
 --   * !noshuffle (admins), while the counter runs: no shuffle this round, all talk stays on.
 --   * Not on Thunderdome, not with a password.
+--   * An even number of players, steady (v1.8, author 2026-12-05): the counter only starts once the
+--     humans on Marines, Aliens and in the ready room (who the shuffle places; spectators and bots
+--     left out) are an even number that has not changed for kSteadySeconds. Both chairs taken with
+--     an odd number: one line saying the shuffle waits for that. The number changing while the
+--     counter runs stops it with a line; it starts over once the number is even and steady again.
 --
 -- A commander backing out (v1.7b, the author's pick 2026-12-04): after the shuffle and before the
 -- round starts, once both chairs have been taken, a team without a commander for kStepOutSeconds
@@ -35,6 +40,7 @@ local kDefaultConfig = { Enabled = false, Seconds = 10 }
 
 local kCheckSeconds = 0.25
 local kStepOutSeconds = 3
+local kSteadySeconds = 5
 local kPluginNames = { "voterandom", "voterandomv2" }
 
 local Config = LoadConfigFile(kConfigFile, kDefaultConfig, true)
@@ -47,6 +53,12 @@ local endsAt                -- when the running counter ends; nil when none runs
 local shuffleTimeAtStart    -- the plugin's LastShuffleTime when the counter started
 local queuedAtStart         -- whether a shuffle was already queued then
 local done = false          -- this round had its shuffle, or will not have one
+
+-- Even and steady (v1.8).
+local countSeen             -- humans the shuffle would place, as last seen
+local countSince            -- when that number last changed
+local countAtStart          -- the number when the counter started
+local waitSaid = false      -- the "waiting for an even number" line was said for this wait
 
 -- After the shuffle (v1.7b).
 local shuffled = false      -- this pregame's teams were shuffled, by the counter or meanwhile
@@ -91,20 +103,25 @@ local function IsPregame(state)
     return state == kGameState.NotStarted or state == kGameState.WarmUp or state == kGameState.PreGame
 end
 
--- Humans on the server, and whether both teams have a human commander.
+-- Humans on the server, whether both teams have a human commander, and how many humans the shuffle
+-- would place (Marines, Aliens and the ready room).
 local function CountPlayers()
-    local humans = 0
+    local humans, placed = 0, 0
     local seated = {}
     Server.ForAllPlayers(function(player)
         local client = Server.GetOwner(player)
         if client and not client:GetIsVirtual() then
             humans = humans + 1
+            local team = player:GetTeamNumber()
+            if team == kTeam1Index or team == kTeam2Index or team == kTeamReadyRoom then
+                placed = placed + 1
+            end
             if player:isa("Commander") then
-                seated[player:GetTeamNumber()] = true
+                seated[team] = true
             end
         end
     end)
-    return humans, seated[kTeam1Index] == true and seated[kTeam2Index] == true
+    return humans, seated[kTeam1Index] == true and seated[kTeam2Index] == true, placed
 end
 
 local function HasEnoughPlayers(plugin)
@@ -242,11 +259,15 @@ local function Update(now)
         return
     end
 
-    local humans, bothSeated = CountPlayers()
+    local humans, bothSeated, placed = CountPlayers()
     if humans == 0 then
         done, endsAt = false, nil
+        countSeen, waitSaid = nil, false
         ResetStepOut()
         return
+    end
+    if placed ~= countSeen then
+        countSeen, countSince = placed, now
     end
     if done then
         WatchStepOut(now, bothSeated)
@@ -258,10 +279,21 @@ local function Update(now)
 
     if not endsAt then
         if allowed and bothSeated and HasEnoughPlayers(plugin) then
-            endsAt = now + seconds
-            shuffleTimeAtStart = plugin.LastShuffleTime
-            queuedAtStart = plugin.ShuffleOnNextRound
-            SayToEveryone("autoshuffle_start", seconds)
+            local even = countSeen % 2 == 0
+            if even and now - countSince >= kSteadySeconds then
+                endsAt = now + seconds
+                shuffleTimeAtStart = plugin.LastShuffleTime
+                queuedAtStart = plugin.ShuffleOnNextRound
+                countAtStart = countSeen
+                waitSaid = false
+                SayToEveryone("autoshuffle_start", seconds)
+            elseif not even and not waitSaid then
+                waitSaid = true
+                SayToEveryone("autoshuffle_wait_even", seconds, countSeen)
+                Log(string.format("waiting for an even number of players (%d)", countSeen))
+            end
+        else
+            waitSaid = false
         end
         return
     end
@@ -287,6 +319,13 @@ local function Update(now)
     end
     if not HasEnoughPlayers(plugin) then
         Stop("autoshuffle_off")
+        return
+    end
+    -- Someone joined or left: the teams would not come out as planned.
+    if countSeen ~= countAtStart then
+        waitSaid = true
+        Stop("autoshuffle_unsteady")
+        Log(string.format("stopped, players %d -> %d", countAtStart, countSeen))
         return
     end
 

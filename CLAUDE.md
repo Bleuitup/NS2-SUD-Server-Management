@@ -676,6 +676,15 @@ talk off.
 - Off by default (`Enabled` in `SSM_AutoShuffle.json`, `Seconds` 10), meant for the 8v8 only. Not on
   Thunderdome, not with a password.
 - Human commanders only. One leaving cancels with a line; it starts over when both are seated.
+- **Even and steady (v1.8, author 2026-12-05):** "only do that if the number of players is even",
+  "once theres a stable even number of players", and "if the countdown is going, and the number of
+  players is unstable, it resets". Agreed picks: counted are humans on Marines, Aliens and the ready
+  room (who Shine's shuffle places; not spectators, not bots), and steady means unchanged for
+  `kSteadySeconds` (5). Tracked every check in the pregame (`countSeen`, `countSince`), so a count
+  already steady starts the counter at once when the second chair is taken. Odd with both chairs
+  taken: `autoshuffle_wait_even` once per wait (said again after a chair is left and retaken). Any
+  change while the counter runs (`countAtStart`): `autoshuffle_unsteady`, and no wait line after
+  it; restarts once even and steady 5 s. One leaving and one joining between two checks is not seen.
 - Below the shuffle vote's own `MinPlayers` (Shine's count): nothing. Shine's "teams are close"
   check is skipped: shuffled every time, also when shuffled before the chairs were taken.
 - Shuffled (or queued) by a vote or admin during the counter: no second shuffle, all talk off.
@@ -716,7 +725,7 @@ talk off.
 
 ## Open threads (remind the author)
 
-- **v1.8 built 2026-12-05 on `feat/afkq`, not published:** `!afkq` (see Saved Players). To see in game: the hand-over to the ready room (lifeform shown, spawn spot, the client's team), the `[AFK]` row, coming back with `!afkq` on locked teams, a takeover, the uneven fill picking it up.
+- **v1.8 built 2026-12-05 on `feat/afkq`, not published:** `!afkq` (see Saved Players), and Auto Shuffle waiting for an even, steady number of players (branch `feat/shuffle-even`, on top of `feat/afkq`; see Auto Shuffle). To see in game: the hand-over to the ready room (lifeform shown, spawn spot, the client's team), the `[AFK]` row, coming back with `!afkq` on locked teams, a takeover, the uneven fill picking it up.
 - **v1.7b released 2026-12-05** (Workshop 19:53 UTC, change note "1.7b", tag `v1.7b` on `dac2ca8`; includes the held-body release and the 95 default below), not yet tried in game: a commander leaving the chair after Auto Shuffle turns all talk on and unlocks Lockteams, both back on when both chairs are taken again (see Auto Shuffle). Needs Auto Shuffle on, so only the 8v8 for now. To see in game: the 3 s, the lines, Shine's all talk lines, Lockteams' lock flag being enough to block joins again.
 - **Held bodies let go after 2 minutes with nobody on the server, released in v1.7b 2026-12-05**, not yet tried in game: after the 8v8 ran about 21 h on two held bodies (see Saved Players). Same day the author asked the Server Administration session to raise the 8v8's `MaxDifference` to 95 in `SSM_JoinPool.json` (a server setting, no code change); done 2026-12-05 19:38 UTC (backup `SSM_JoinPool.json.bak-20261205T193846Z`), and the 6v6 at 19:41 UTC (backup `.bak-20261205T194159Z`), both at the author's request. The code default is now 95 too (author picked it so the description could say "defaults to 95"); the description says 95, the default, each server can set its own.
 - **v1.7a released 2026-12-04** (Workshop 03:34 UTC, change note "V 1.7a handling for off the chair comms", tag `v1.7a`), not yet tried in game: the SUD Queue's commander and over-limit fixes (see Join Pool). Reported by the Server Administration session from the 8v8's 4 Dec tram round; the author picked fixes 1 and 2, not the joiner skill cap.
@@ -860,7 +869,9 @@ Parked or dropped (2026-11-16):
   `!noshuffle`, settings, languages, and a commander leaving after the shuffle (v1.7b: the 3 s, who
   is told, the lock and all talk each way, only what changed, again and again, disconnects, a chair
   empty since the shuffle, the round starting, a reset round, Lockteams disabled or missing, a vote
-  shuffle, languages). 129 checks.
+  shuffle, languages), and the even, steady count (v1.8: odd waits with one line, the 5 s, a change
+  cancels and restarts, spectators and bots not counted, the line again after a chair change,
+  Spanish). Setup lets 5 s pass with 4 humans so older checks start at once. 151 checks.
 - `lua test/skillrequirement.lua`: defaults (off), who is held (tiers, rookie, adagrad cap, MinTier),
   exemptions (user list, permission, bots), password and Thunderdome, Hive skill loading and never
   loading, the ready-room move, the country lookup (request, allowed, other, no lookup for T4,
@@ -891,6 +902,6 @@ Dragon's NSL Mod is whitelisted and does the same, and Dragon is no longer aroun
 
 ## Versioning
 
-Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, released inside v1.62; v1.62 (the author's number): the Player Menu, released 2026-11-30; v1.63 (the author's number): whoever joins the SUD Queue during a gap is ready, F4 readies those queued before, released 2026-12-02; v1.7: Auto Shuffle, and all talk on at the move to the ready room, released 2026-12-03; v1.7a: the SUD Queue counts the nominated commander at commander skill out of the chair, and refuses pairs tipping a far-apart gap past the limit the other way, released 2026-12-04; v1.7b (the author's number): a commander leaving the chair after Auto Shuffle turns all talk back on and unlocks the teams until both chairs are taken again, held bodies let go after 2 minutes with nobody on the server, the SUD Queue limit defaulting to 95, released 2026-12-05; v1.8: `!afkq`, built 2026-12-05). Tag
+Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, released inside v1.62; v1.62 (the author's number): the Player Menu, released 2026-11-30; v1.63 (the author's number): whoever joins the SUD Queue during a gap is ready, F4 readies those queued before, released 2026-12-02; v1.7: Auto Shuffle, and all talk on at the move to the ready room, released 2026-12-03; v1.7a: the SUD Queue counts the nominated commander at commander skill out of the chair, and refuses pairs tipping a far-apart gap past the limit the other way, released 2026-12-04; v1.7b (the author's number): a commander leaving the chair after Auto Shuffle turns all talk back on and unlocks the teams until both chairs are taken again, held bodies let go after 2 minutes with nobody on the server, the SUD Queue limit defaulting to 95, released 2026-12-05; v1.8: `!afkq`, and Auto Shuffle only with an even, steady number of players, built 2026-12-05). Tag
 `vX.Y` (annotated, `"vX.Y - Workshop release"`) only after the author says the Workshop publish
 is live.

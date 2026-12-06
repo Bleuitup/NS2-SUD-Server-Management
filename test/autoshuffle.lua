@@ -73,7 +73,7 @@ local function NewPlugin()
     return plugin
 end
 
-local comm1, comm2, pub, bot
+local comm1, comm2, pub, pub2, bot
 local function Reset(config)
     Now, State, Password, Thunderdome, ShineMissing = 1000, kGameState.NotStarted, false, false, false
     Files = { ["SSM_AutoShuffle.json"] = config }
@@ -114,8 +114,13 @@ local function Reset(config)
     comm1 = Add("Comm1", 1, false)
     comm2 = Add("Comm2", 2, false)
     pub = Add("Pub", 1, false)
+    pub2 = Add("Pub2", 2, false)
     bot = Add("Bot", 2, false, true)
     dofile("source/lua/SSM/AutoShuffle/Server.lua")
+    -- The player count seen as steady before each test (v1.8: even and steady for 5 s).
+    if Hooks.UpdateServer then
+        for _ = 1, 21 do Now = Now + 0.25; Hooks.UpdateServer() end
+    end
 end
 
 local function Run(duration)
@@ -155,8 +160,9 @@ comm1.comm = true; Run(20)
 check(#pub.lines == 0, "one commander: nothing")
 comm1.comm, comm2.comm = false, true; Run(20)
 check(#pub.lines == 0, "only the other one: nothing")
+local spec = Add("Spec", kSpectatorIndex); local room = Add("Room", kTeamReadyRoom); Add("Room2", kTeamReadyRoom)
+Run(5.25)
 comm1.comm = true
-local spec = Add("Spec", kSpectatorIndex); local room = Add("Room", kTeamReadyRoom)
 Run(0.25)
 check(Has(pub, kStart) and Has(comm1, kStart) and Has(spec, kStart) and Has(room, kStart), "both seated: everyone is told")
 check(#bot.lines == 0, "bots are not")
@@ -382,8 +388,57 @@ check(Shuffles() == 0 and TalkOn and Lock.TeamLock == false and Has(pub, kOutBot
 -- The server empties.
 Reset(kOn); Seat(); Run(11)
 local all = Players
-Players = { bot }; Run(5); Players = all; Run(11)
+Players = { bot }; Run(5); Players = all; Run(16)
 check(Shuffles() == 2, "an empty server starts over")
+
+-- An even, steady number of players (v1.8).
+local kWait = "The 10-second shuffle starts once there is a steady, even number of players (now 5)."
+local kUnsteady = "The number of players changed, so the shuffle is canceled."
+Reset(kOn); local r1 = Add("R1", kTeamReadyRoom); Run(5.25); Seat(); Run(0.25)
+check(Has(pub, kWait) and Has(r1, kWait) and not Has(pub, kStart), "odd: everyone is told it waits, with the number")
+Run(30)
+check(Shuffles() == 0 and Count(pub, kWait) == 1, "odd: no counter, said once")
+check(Logs("waiting for an even number of players (5)"), "logged")
+local r2 = Add("R2", kTeamReadyRoom); Run(4.75)
+check(not Has(pub, kStart), "even, but not yet steady for 5 seconds")
+Run(0.5)
+check(Has(pub, kStart), "even and steady 5 seconds: the counter starts")
+Run(10.25)
+check(Shuffles() == 1, "and the shuffle")
+
+Reset(kOn); Seat(); Run(5)
+local late = Add("Late", kTeamReadyRoom); Run(0.25)
+check(Has(pub, kUnsteady) and not Has(pub, kWait), "someone joins during the counter: canceled, one line")
+check(Logs("stopped, players 4 -> 5"), "logged")
+Run(30)
+check(Shuffles() == 0, "odd after that: no counter, no second line")
+for i, p in ipairs(Players) do if p == late then table.remove(Players, i) break end end
+Run(4.75)
+check(Count(pub, kStart) == 1, "even again, not yet steady")
+Run(0.5)
+check(Count(pub, kStart) == 2, "even and steady again: the counter starts over")
+Run(10.25)
+check(Shuffles() == 1, "and shuffles")
+
+Reset(kOn); Seat(); Run(5)
+for i, p in ipairs(Players) do if p == pub2 then table.remove(Players, i) break end end
+Add("New", kTeamReadyRoom); Run(10.5)
+check(Shuffles() == 1 and not Has(pub, kUnsteady), "one out and one in between two checks: the number is the same, shuffled")
+
+Reset(kOn); Seat(); Run(5)
+Add("Watcher", kSpectatorIndex); Add("Bot2", 1, false, true); Run(5.5)
+check(Shuffles() == 1 and not Has(pub, kUnsteady), "spectators and bots do not count")
+
+Reset(kOn); Add("R1", kTeamReadyRoom); Run(5.25); Seat(); Run(1)
+comm1.comm = false; Run(1); comm1.comm = true; Run(1)
+check(Count(pub, kWait) == 2, "the wait line again after a chair was left and retaken")
+pub.team = kSpectatorIndex; Run(4.75)
+check(not Has(pub2, kStart), "a player going to spectator changes the number")
+Run(0.5)
+check(Has(pub2, kStart), "even and steady: starts")
+
+Reset(kOn); Languages[comm1.client] = "es"; Add("R1", kTeamReadyRoom); Run(5.25); Seat(); Run(0.25)
+check(Has(comm1, "El sorteo de 10 segundos empieza cuando haya un número par y estable de jugadores (ahora 5)."), "Spanish")
 
 -- Settings.
 Reset({ Enabled = true, Seconds = 20 }); Seat(); Run(19)

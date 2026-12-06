@@ -373,6 +373,11 @@ teams are shuffled with Shine's shuffle plugin (`voterandom` or `voterandomv2`).
 - Everyone gets a line in their `!lang` language when the 10 seconds start. Bots in a chair do not
   count as commanders.
 - A commander leaving the chair cancels it; it starts over once both chairs are taken again.
+- **An even number of players** (v1.8): the 10 seconds only start once the players the shuffle
+  places (humans on Marines, Aliens and in the ready room; not spectators or bots) are an even
+  number that has not changed for 5 seconds. With an odd number, everyone gets one line saying the
+  shuffle waits for an even, steady number (and the number now). If the number changes while the 10
+  seconds run, they are canceled with a line, and start over once it is even and steady again.
 - At the end it runs what Shine runs when a shuffle vote passes: the shuffle plugin's own pregame
   settings, chat lines, team swap blocking and vote cooldown. Votes already cast are cleared. If
   `AutoShuffleAtRoundStart` is on, where a passed vote would only switch that off, the teams are
