@@ -690,7 +690,7 @@ talk off.
 - Below the shuffle vote's own `MinPlayers` (Shine's count): nothing. Shine's "teams are close"
   check is skipped: shuffled every time, also when shuffled before the chairs were taken.
 - Shuffled (or queued) by a vote or admin during the counter: no second shuffle, all talk off.
-- The round's countdown first: dropped quietly. `!noshuffle` (admins): none this round, all talk stays.
+- The round's countdown first: dropped quietly. `!noshuffle` (admins): none this round, all talk stays. No shuffle at all (an uneven count that never settles, `!noshuffle`, a countdown first): all talk stays on into the round; left to admins (author, 2026-12-06, "admins can handle it as we did before").
 - Once per round: cleared when a round is won or drawn (not by a reset: the replay keeps its teams) or
   the server has no humans.
 - `AutoShuffleAtRoundStart` on (a passed vote would only toggle it): shuffles as `sh_enablerandom`.
