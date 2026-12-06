@@ -143,6 +143,8 @@ local function Seat() comm1.comm, comm2.comm = true, true end
 local function Shuffles() return Plugin.applied + Plugin.instant end
 -- No minimum for the older checks, which run with 4 to 6 players (v1.81 added MinPlayers, default 12).
 local kOn = { Enabled = true, Seconds = 10, MinPlayers = 0 }
+local kOnDefault = { Enabled = true, Seconds = 10 }
+local function AddRoom(n) for i = 1, n do Add("Room" .. i, kTeamReadyRoom) end end
 local kStart = "Teams will be shuffled in 10 seconds"
 
 -- Off by default.
@@ -290,8 +292,6 @@ check(AllTalkOffs == 0 and Count(pub, kStart) == 1 and Logged[#Logged]:find("boo
 Reset(kOn)
 local admin = Add("Admin", kSpectatorIndex); Admins[admin.client] = true
 check(Listed["!noshuffle"] == "cmd_noshuffle", "listed in !help")
-Commands.noshuffle(admin.client)
-check(Has(admin, "No shuffle is about to start.") and #pub.lines == 0, "no counter: the admin is told")
 Seat(); Run(5)
 Commands.noshuffle(pub.client)
 check(Has(pub, "Only admins") and not Has(comm1, "Only admins"), "players cannot")
@@ -304,6 +304,46 @@ check(Shuffles() == 0 and AllTalkOffs == 0 and Count(pub, kStart) == 1, "no shuf
 check(AllTalkOns == 0 and not Has(pub, "left the chair:"), "and nothing on a commander leaving")
 State = kGameState.Started; Run(60); State = kGameState.Team1Won; Run(8); State = kGameState.NotStarted; Run(11)
 check(Shuffles() == 1, "back the next round")
+
+-- !noshuffle any time before the shuffle (v1.81).
+local kNone = "There is no shuffle left to cancel this round."
+Reset(kOn); admin = Add("Admin", kSpectatorIndex); Admins[admin.client] = true
+Commands.noshuffle(admin.client)
+check(Has(pub, "Admin canceled the shuffle for this round.") and not Has(admin, kNone), "before anyone is in a chair: canceled, everyone told")
+Seat(); Run(30)
+check(Shuffles() == 0 and not Has(pub, kStart), "then both chairs taken: no counter, no shuffle")
+Commands.noshuffle(admin.client)
+check(Has(admin, kNone) and Count(pub, "canceled the shuffle") == 1, "a second time: nothing left to cancel")
+State = kGameState.Started; Run(60); State = kGameState.Team1Won; Run(8); State = kGameState.NotStarted; Run(11)
+check(Shuffles() == 1, "back the next round")
+
+Reset(kOnDefault); admin = Add("Admin", kSpectatorIndex); Admins[admin.client] = true
+AddRoom(5); Run(5.25); Seat(); Run(0.25)
+check(Has(pub, "at least 12 players"), "waiting for 12")
+Commands.noshuffle(admin.client)
+AddRoom(1); Run(30)
+check(Has(pub, "Admin canceled") and Shuffles() == 0 and not Has(pub, kStart), "canceled while waiting for players: nothing once there are 12")
+
+Reset(kOn); admin = Add("Admin", kSpectatorIndex); Admins[admin.client] = true
+Add("R1", kTeamReadyRoom); Run(5.25); Seat(); Run(0.25)
+Commands.noshuffle(admin.client)
+Add("R2", kTeamReadyRoom); Run(30)
+check(Has(pub, "Admin canceled") and Shuffles() == 0, "canceled while waiting for an even number: nothing once it is even")
+
+Reset(kOn); admin = Add("Admin", kSpectatorIndex); Admins[admin.client] = true
+Seat(); Run(11)
+Commands.noshuffle(admin.client)
+check(Has(admin, kNone) and not Has(pub, "Admin canceled"), "after the shuffle: nothing left to cancel")
+
+Reset(kOn); admin = Add("Admin", kSpectatorIndex); Admins[admin.client] = true
+State = kGameState.Started; Run(1)
+Commands.noshuffle(admin.client)
+check(Has(admin, kNone), "during a round: nothing to cancel")
+State = kGameState.Team1Won; Run(1)
+Commands.noshuffle(admin.client)
+check(Count(admin, kNone) == 2, "on the end screen: nothing to cancel")
+State = kGameState.NotStarted; Seat(); Run(11)
+check(Shuffles() == 1, "and the next pregame shuffles as usual")
 
 -- A commander leaving the chair after the shuffle (v1.7b).
 local kOutBoth = "A commander left the chair: all talk is on and teams are unlocked."
@@ -442,8 +482,6 @@ Reset(kOn); Languages[comm1.client] = "es"; Add("R1", kTeamReadyRoom); Run(5.25)
 check(Has(comm1, "El sorteo de 10 segundos empieza cuando haya un número par y estable de jugadores (ahora 5)."), "Spanish")
 
 -- At least MinPlayers (v1.81): 12 by default, looked at every 10 seconds below that.
-local kOnDefault = { Enabled = true, Seconds = 10 }
-local function AddRoom(n) for i = 1, n do Add("Room" .. i, kTeamReadyRoom) end end
 local kWaitMin = "The 10-second shuffle starts once there are at least 12 players (now 10)."
 Reset(kOnDefault); AddRoom(6); Run(5.25); Seat(); Run(0.25)
 check(Has(pub, kWaitMin) and Has(Players[#Players], kWaitMin) and not Has(pub, kStart), "10 players: everyone told it waits for 12, with the number")

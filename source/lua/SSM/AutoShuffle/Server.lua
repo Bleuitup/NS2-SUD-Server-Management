@@ -13,7 +13,9 @@
 --     shuffled too, and so are teams that were shuffled before the chairs were taken.
 --   * Teams shuffled by a vote or an admin while the counter runs: no second shuffle, all talk off.
 --   * The round's own countdown starting first drops the counter, and nothing is shuffled.
---   * !noshuffle (admins), while the counter runs: no shuffle this round, all talk stays on.
+--   * !noshuffle (admins): no shuffle this round, all talk stays on. Since v1.81 (author 2026-12-06)
+--     any time in the pregame before the shuffle, also while it waits for chairs or players, not
+--     only while the counter runs.
 --   * Not on Thunderdome, not with a password.
 --   * An even number of players, steady (v1.8, author 2026-12-05): the counter only starts once the
 --     humans on Marines, Aliens and in the ready room (who the shuffle places; spectators and bots
@@ -386,7 +388,10 @@ if Config.Enabled == true then
             SSM.Notify(client, SSM.Text(language, "autoshuffle_no_access"))
             return
         end
-        if not endsAt then
+        -- Any time in the pregame until the shuffle (v1.81), not only while the counter runs.
+        local gamerules = GetGamerules()
+        local state = gamerules and gamerules:GetGameState()
+        if done or not (endsAt or (state and IsPregame(state))) then
             SSM.Notify(client, SSM.Text(language, "autoshuffle_none"))
             return
         end

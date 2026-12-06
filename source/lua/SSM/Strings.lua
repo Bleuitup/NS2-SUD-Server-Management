@@ -664,9 +664,9 @@ en.autoshuffle_no_access = "Only admins can use !noshuffle."
 es.autoshuffle_no_access = "Solo los admins pueden usar !noshuffle."
 pt.autoshuffle_no_access = "Só admins podem usar !noshuffle."
 
-en.autoshuffle_none = "No shuffle is about to start."
-es.autoshuffle_none = "No hay ningún sorteo por empezar."
-pt.autoshuffle_none = "Não há nenhum sorteio para começar."
+en.autoshuffle_none = "There is no shuffle left to cancel this round."
+es.autoshuffle_none = "No queda ningún sorteo por cancelar en esta partida."
+pt.autoshuffle_none = "Não há nenhum sorteio para cancelar nesta partida."
 
 -- v1.7b: a commander left the chair after the shuffle, and both chairs taken again.
 en.autoshuffle_out_both = "A commander left the chair: all talk is on and teams are unlocked."
@@ -693,6 +693,6 @@ en.autoshuffle_back_lock = "Both teams have a commander again: teams are locked.
 es.autoshuffle_back_lock = "Los dos equipos vuelven a tener comandante: los equipos están bloqueados."
 pt.autoshuffle_back_lock = "Os dois times têm comandante de novo: os times estão travados."
 
-en.cmd_noshuffle = "Cancel the shuffle that is about to start, for this round (admins)"
-es.cmd_noshuffle = "Cancelar el sorteo que está por empezar, en esta partida (admins)"
-pt.cmd_noshuffle = "Cancelar o sorteio que está para começar, nesta partida (admins)"
+en.cmd_noshuffle = "Cancel the auto shuffle for this round, any time before it happens (admins)"
+es.cmd_noshuffle = "Cancelar el sorteo automático en esta partida, en cualquier momento antes de que ocurra (admins)"
+pt.cmd_noshuffle = "Cancelar o sorteio automático nesta partida, a qualquer momento antes de acontecer (admins)"

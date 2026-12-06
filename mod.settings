@@ -111,7 +111,7 @@ The scope of this mod is bound to simplify admin workload and ease the experienc
 [*]The teams are then shuffled as if a shuffle vote had passed, and all talk is switched off
 [*]If a commander leaves the chair before that, it starts over once both teams have one again
 [*]If a commander leaves the chair after the shuffle, all talk comes back on and the teams are unlocked until both chairs are taken again. The teams are not shuffled again
-[*]Admins can cancel it for that round with [b]!noshuffle[/b]
+[*]Admins can cancel it for that round with [b]!noshuffle[/b], any time before the shuffle
 [*]Needs at least the players a shuffle vote needs. Not on Thunderdome or passworded games
 [/list]
 

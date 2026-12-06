@@ -412,8 +412,9 @@ teams are shuffled with Shine's shuffle plugin (`voterandom` or `voterandomv2`).
   again, all talk goes off and the teams are locked again, each only if the mod changed it, and
   nothing is shuffled again. Everyone gets a line each time. This starts once both chairs have been
   taken after the shuffle, and ends when the round starts.
-- `!noshuffle` while the counter runs cancels it for that round and leaves all talk on. Admins as for
-  SSM's other commands, or the `sud_noshuffle` permission.
+- `!noshuffle` cancels it for that round and leaves all talk on: any time before the shuffle in the
+  pregame (v1.81), also before the chairs are taken or while it waits for players, not only while the
+  counter runs. Admins as for SSM's other commands, or the `sud_noshuffle` permission.
 - Not on Thunderdome games and not while the server has a password.
 - **It does not hold the round.** The game alone starts its countdown 3 seconds after both chairs are
   taken, which drops the counter. Shine's `tournamentmode` or `pregame` has to wait longer than that.
