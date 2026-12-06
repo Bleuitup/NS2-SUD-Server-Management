@@ -16,7 +16,7 @@ lives in `mod.settings` and is written for players, not coders.
 NS2 Launch Pad layout, matching the author's other mods:
 
 ```
-mod.settings                       Workshop metadata and description (never put a backslash in it)
+mod.settings                       Workshop metadata and description (never put a backslash in it; Steam caps the description at 8000 characters, 6.6k at v1.81)
 preview.jpg                        Workshop preview, 512x512 (author's GPT artwork; Launch Pad scales it to 512)
 source/lua/entry/SSM.entry         entry: Shared, Server and Client (since v1.2: the pause, and Saved Players' client fix)
 source/lua/SSM/Shared.lua          loads Pause/Shared.lua (server, client and predict)

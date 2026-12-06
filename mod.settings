@@ -25,94 +25,66 @@ The scope of this mod is bound to simplify admin workload and ease the experienc
 
 [h1]Commands and language[/h1]
 [list]
-[*]Type [b]!help[/b] in chat for the full list of commands, printed in your console
-[*]Type [b]!lang es[/b], [b]!lang pt[/b] or [b]!lang en[/b] to get the messages only you see in Spanish, Portuguese or English. The server remembers your choice
+[*][b]!help[/b] prints every command in your console
+[*][b]!lang es[/b], [b]!lang pt[/b] or [b]!lang en[/b] sets the language of the messages only you see. The server remembers it
 [/list]
 
 [h1]Matches in a row[/h1]
 [list]
-[*]Type [b]!streakr[/b] in chat to see the top 5 players by rounds in a row, or [b]!streakm[/b] for the top 5 by minutes played over them. Only you see the answer
-[*]Type [b]sud_streaks[/b] in the console for the full list of every player, ranked by rounds and by minutes
-[*]When a spectator is waiting for a slot, anyone can check who has had their turn
-[*]Sit a round out and your count goes back to 0
-[*]Subbing in partway through a round counts as sitting it out, so helping a team never costs you
-[*]Joining a team in the first 2 minutes of a round counts as playing it, even if you step out later
-[*]Counts carry over map changes and start fresh each play session. Rounds shorter than 1 minute don't add to your round count, but the minutes you played still count
+[*][b]!streakr[/b] and [b]!streakm[/b] show the top 5 by rounds in a row and by minutes played over them. Only you see them. [b]sud_streaks[/b] in the console lists everyone
+[*]Sitting a round out sets you back to 0. Subbing in mid-round counts as sitting it out, so helping a team never costs you. Joining in the first 2 minutes counts as playing
+[*]Counts carry over map changes and start fresh each play session. Rounds under 1 minute add minutes, not rounds
 [/list]
 
 [h1]Spectator on connect[/h1]
 [list]
-[*]Everyone who joins the server starts as a spectator, so nobody takes up a player slot just by waiting in the ready room. Thunderdome games are the exception
-[*]Join a team from spectator whenever a player slot is free
-[*]After a map change, players who were already on the server start in the ready room as usual
+[*]Everyone joins as a spectator, so nobody takes a player slot by waiting in the ready room. Join a team when a slot is free
+[*]Not after a map change, and not on Thunderdome games
 [/list]
 
 [h1]Commander match[/h1]
 [list]
-[*]Before a round starts, when someone takes a command chair and the other team has no commander yet, chat shows the 5 players whose commander skill for the other team is closest
-[*]Each name shows the gap: + means above the new commander, - means below
-[*]Players who have never commanded are left out
-[*]Type [b]!mycomm[/b] any time to see your own list. On a team you get the list for your team's chair, from spectator or the ready room you get both. Only you see it
-[*]Type [b]!comm[/b] to see the list again for the commander in the chair, when only one chair is taken. Only you see it
-[*]Both also print the full list in your console: everyone who has commanded, with the gap
+[*]Before a round, when someone takes a command chair and the other team has no commander, chat lists the 5 players whose commander skill for the other team is closest (+ above, - below). Players who have never commanded are left out
+[*][b]!mycomm[/b] shows your own list, [b]!comm[/b] the list for the commander in the chair. Only you see them, and the full list goes to your console
 [*]Not on Thunderdome games
 [/list]
 
 [h1]Pause[/h1]
 [list]
-[*]Only on Thunderdome and passworded games. When a round starts, chat says the pause is on
-[*]Type [b]pause[/b] in chat during a round to pause the game after a 5 second countdown. Each team has 4 pauses per round
-[*]To resume, someone on each team types [b]unpause[/b]. The game resumes on its own after 5 minutes
-[*]If a player disconnects, the game pauses by itself
+[*]Thunderdome and passworded games only. Type [b]pause[/b] in chat during a round: 5 second countdown, 4 pauses per team per round
+[*]Someone on each team types [b]unpause[/b] to resume. It resumes by itself after 5 minutes
+[*]A player disconnecting pauses the game
 [/list]
 
 [h1]Disconnected players[/h1]
 [list]
-[*]If you disconnect during a round, your player stays where it was, marked [D/C], with your lifeform, weapons, upgrades and resources
-[*]Only if you were alive. If you were dead, or your player dies while you are away, you get your resources back when you rejoin your team
-[*]Commanders are only kept in Thunderdome and passworded games. In a public game a commander who disconnects is removed, so someone else can take the chair or hive right away
-[*]Reconnect before anyone takes your place and you go straight back in
-[*]Anyone who joins your team takes your place, with everything you had
-[*]Admins, and your team's commander, can swap you back in with [b]sud_swap[/b] in the console
-[*]Need to step away? Type [b]!afkq[/b] during a round: you go to the ready room and your player stays in the game, marked [AFK], with everything you had, for a teammate to take over. Type [b]!afkq[/b] again to get back in. Not for commanders, and if you are dead it just sends you to the ready room
+[*]Disconnect while alive during a round and your player stays, marked [D/C], with everything you had. Reconnect before anyone takes it and you go straight back in
+[*]Anyone who joins your team takes your place. Admins and your commander can swap you back in with [b]sud_swap[/b]
+[*]If you were dead, or your player dies while you are away, you get your resources back when you rejoin
+[*]Commanders are only kept in Thunderdome and passworded games
+[*][b]!afkq[/b] during a round sends you to the ready room and leaves your player, marked [AFK], for a teammate to take over. [b]!afkq[/b] again gets you back in. Not for commanders
 [/list]
 
 [h1]SUD Queue[/h1]
 [list]
-[*]During a live 6v6 or 7v7 with the teams locked, type [b]!joinq[/b] from spectator or the ready room to wait for a place in the SUD Queue. The scoreboard shows you as SUD Queue
-[*]As a spectator, pressing the ready room key ([b]F4[/b] by default) does the same as [b]!joinq[/b]
-[*]Spectators who are not in the SUD Queue get a reminder 30 seconds into the round and every minute after
-[*]When you and another waiting player can join, one per team, and keep the difference in the teams' average elo within 95, chat announces you both and you get 30 seconds to type [b]!readyq[/b]. Your game window flashes on the taskbar
-[*]The first pair of a round is picked 30 seconds in, from everyone who typed [b]!joinq[/b] by then, so it is not a race to be first
-[*]Once both of you are ready, you join the teams that keep the game closest. Marine and alien skill differ for each player, so the server also picks who goes where
-[*]Miss the 30 seconds and you leave the SUD Queue. The other player keeps their place
-[*][b]!exitq[/b] leaves the SUD Queue, [b]!listq[/b] shows who is waiting
-[*]When a team has been short of players for 5 seconds, everyone in the SUD Queue gets 20 seconds to type [b]!readyq[/b] or press the ready room key. If you join the SUD Queue once a team is short, you already count as ready. The player who keeps the teams closest is picked, and joins once an admin types [b]!okq[/b]
-[*]If you are ready but someone else is picked, chat tells you who, and you keep your place. If you are the pick, chat reminds you every 30 seconds that you are waiting for an admin
-[*]With no admin online the pick joins without approval, unless they would take a disconnected player's place
-[*]For 3 seconds after the SUD Queue puts you on a team, the ready room key does nothing, so a quick habit press does not take you off the team
-[*]If the teams are unlocked, the SUD Queue pauses and tells you. You keep your place until they are locked again
-[*]Admins can switch it off for the rest of the round with [b]sud_joinpool off[/b] in the console
-[*]Off on Thunderdome games
+[*]During a live 6v6 or 7v7 with locked teams, type [b]!joinq[/b] to wait for a place. As a spectator, the ready room key ([b]F4[/b] by default) does the same. Spectators get a reminder
+[*]When two waiting players can join, one per team, keeping the teams' average elo within 95, both are announced and get 30 seconds to type [b]!readyq[/b]. The first pair is picked 30 seconds into the round, so it is not a race. Miss the 30 seconds and you leave the SUD Queue
+[*]When a team is short for 5 seconds, everyone queued gets 20 seconds to type [b]!readyq[/b] or press the ready room key. Joining once a team is short counts as ready. The closest match joins once an admin types [b]!okq[/b], or at once with no admin online, unless it means taking over a disconnected player. The others are told and keep their place
+[*]For 3 seconds after you are placed, the ready room key does nothing, so a habit press won't take you off the team
+[*]Unlocked teams pause the SUD Queue. [b]!exitq[/b] leaves it, [b]!listq[/b] shows who is waiting, and admins can switch it off for the round with [b]sud_joinpool off[/b]. Off on Thunderdome games
 [/list]
 
 [h1]All talk[/h1]
 [list]
-[*]When everyone is sent to the ready room after a round, and when a map loads, all talk is switched on so everyone can hear each other
-[*]It stays on until an admin turns it off with [b]!alltalk[/b] or the teams are shuffled before the round
-[*]Not on Thunderdome games
+[*]On when everyone goes to the ready room after a round and when a map loads. It stays on until an admin turns it off with [b]!alltalk[/b] or the teams are shuffled. Not on Thunderdome games
 [/list]
 
 [h1]Team shuffle[/h1]
 [list]
-[*]Once both teams have a commander before a round, chat says the teams will be shuffled in 10 seconds
-[*]The 10 seconds only start once the number of players on the teams and in the ready room is even and has not changed for 5 seconds. If someone joins or leaves during the 10 seconds, it starts over
-[*]It also needs at least 12 of those players. With fewer, chat says so, and the number is checked again every 10 seconds
-[*]The teams are then shuffled as if a shuffle vote had passed, and all talk is switched off
-[*]If a commander leaves the chair before that, it starts over once both teams have one again
-[*]If a commander leaves the chair after the shuffle, all talk comes back on and the teams are unlocked until both chairs are taken again. The teams are not shuffled again
-[*]Admins can cancel it for that round with [b]!noshuffle[/b], any time before the shuffle
-[*]Needs at least the players a shuffle vote needs. Not on Thunderdome or passworded games
+[*]Once both teams have a commander, the teams are shuffled after 10 seconds as if a shuffle vote had passed, and all talk goes off
+[*]It needs at least 12 players on the teams and in the ready room, in an even number that has not changed for 5 seconds. Chat says when it is waiting. Someone joining or leaving, or a commander leaving the chair, starts it over
+[*]A commander leaving the chair after the shuffle turns all talk on and unlocks the teams until both chairs are taken again. No second shuffle
+[*]Admins can cancel it for the round with [b]!noshuffle[/b], any time before the shuffle. Not on Thunderdome or passworded games
 [/list]
 
 [h1]Skill requirement[/h1]
@@ -123,20 +95,16 @@ The scope of this mod is bound to simplify admin workload and ease the experienc
 [/list]
 
 [h1]Scoreboard menu[/h1]
-Click a player on the scoreboard. These are on top of what the game already has there.
+Click a player on the scoreboard:
 [list]
-[*][b]NS2Panel profile[/b] opens that player's NS2Panel page
-[*][b]Mute pings[/b] hides that player's pings, the commander's too
-[*][b]Mute requests[/b] silences that player's requests: medpack, ammo, orders, structures, welding, healing, mist, drifters and harvesters. When you command, you don't get their alerts either
-[*]Voice, text, pings and requests are muted separately, only for you, for 6 hours
+[*][b]NS2Panel profile[/b] opens their NS2Panel page
+[*][b]Mute pings[/b] hides their pings, the commander's too. [b]Mute requests[/b] silences their requests (medpack, ammo, orders and more) and, when you command, their alerts
+[*]These mutes are separate from voice and text, only for you, for 6 hours
 [*][b]Sud Allow[/b] and [b]Remove Sud Allow[/b] are there for admins and trusted players
 [/list]
 
 [h1]Ready labels[/h1]
-[list]
-[*]While the server waits for both teams to ready up, each team on the scoreboard shows a green tick and [b][Ready][/b], or a red cross and [b][Not Ready][/b]
-[*]They go away when the round's countdown starts
-[/list]
+While teams ready up, each team on the scoreboard shows a green tick and [b][Ready][/b] or a red cross and [b][Not Ready][/b], until the countdown starts.
 
 The pause and the handling of disconnected players are ported from Dragon's NSL Mod.
 "
