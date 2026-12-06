@@ -20,6 +20,7 @@ The scope of this mod is bound to simplify admin workload and ease the experienc
 [*][b]Team shuffle:[/b] before each round
 [*][b]Skill requirement:[/b] a minimum Hive skill tier to play
 [*][b]Scoreboard menu:[/b] NS2Panel profiles, and muting pings and requests
+[*][b]Ready labels:[/b] which team has readied up, on the scoreboard
 [/list]
 
 [h1]Commands and language[/h1]
@@ -128,6 +129,12 @@ Click a player on the scoreboard. These are on top of what the game already has 
 [*][b]Mute requests[/b] silences that player's requests: medpack, ammo, orders, structures, welding, healing, mist, drifters and harvesters. When you command, you don't get their alerts either
 [*]Voice, text, pings and requests are muted separately, only for you, for 6 hours
 [*][b]Sud Allow[/b] and [b]Remove Sud Allow[/b] are there for admins and trusted players
+[/list]
+
+[h1]Ready labels[/h1]
+[list]
+[*]While the server waits for both teams to ready up, each team on the scoreboard shows a green tick and [b][Ready][/b], or a red cross and [b][Not Ready][/b]
+[*]They go away when the round's countdown starts
 [/list]
 
 The pause and the handling of disconnected players are ported from Dragon's NSL Mod.

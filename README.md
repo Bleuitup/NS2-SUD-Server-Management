@@ -507,3 +507,12 @@ on every server:
   when the button is used.
 
 Nothing to set up. The buttons follow the game's language (English, Spanish, Portuguese).
+
+## Ready labels
+
+New in v1.81, moved from Bleu's Improved Tooltips. While Shine's tournament mode waits for both teams to ready up, each team's scoreboard header starts with a tick and a green **[Ready]**, or a cross and a red **[Not Ready]**. They go when the round's countdown starts, and nothing shows without tournament mode.
+
+- The state comes from Shine's own messages, which only report changes, so a player who connects during the pregame sees **[Not Ready]** for a team that already readied until the next change.
+- The name and skill badge are moved right to make room, in whatever order the scoreboard (vanilla or Devnull's Enhanced Scoreboard) put them. With too little room before the player columns, only the tick or cross shows.
+- A copy of Bleu's Improved Tooltips that still draws these labels takes precedence, so nobody sees two.
+- The icons are the mod's own `ui/ssm_ready_icons.dds` (cut from the Improved Tooltips sheet). Nothing to set up.

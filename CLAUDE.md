@@ -20,7 +20,7 @@ mod.settings                       Workshop metadata and description (never put 
 preview.jpg                        Workshop preview, 512x512 (author's GPT artwork; Launch Pad scales it to 512)
 source/lua/entry/SSM.entry         entry: Shared, Server and Client (since v1.2: the pause, and Saved Players' client fix)
 source/lua/SSM/Shared.lua          loads Pause/Shared.lua (server, client and predict)
-source/lua/SSM/Client.lua          loads the client files (pause, Saved Players, Join Pool, Skill Requirement admin menu)
+source/lua/SSM/Client.lua          loads the client files (pause, Saved Players, Join Pool, Skill Requirement admin menu, Player Menu, ready labels)
 source/lua/SSM/Server.lua          loads the shared files, then each feature's server file
 source/lua/SSM/Messages.lua        the mod's chat voice ([NS2 SUD], magenta), console print, languages
 source/lua/SSM/Strings.lua         every private text in English, Spanish and Portuguese
@@ -36,6 +36,8 @@ test/alltalk.lua                   logic test for All Talk
 test/skillrequirement.lua          logic test for the Skill Requirement (with Join Pool)
 test/playermenu.lua                logic test for the Player Menu (server and client)
 test/autoshuffle.lua               logic test for Auto Shuffle
+test/tournamentready.lua           logic test for the ready labels (client)
+source/ui/ssm_ready_icons.dds       tick and cross, 128x64 with mips (v1.81, cut from Improved Tooltips' sheet)
 output/                            Launch Pad build output, gitignored
 ```
 
@@ -833,6 +835,10 @@ Parked or dropped (2026-11-16):
     the pick is by elo). Joiner already gone and team short: straight back in.
 - Reminder messages so players learn the commands (now there is `!help` to point them to).
 
+## Feature: Ready labels (`TournamentReady/Client.lua`, `ui/ssm_ready_icons.dds`; v1.81)
+
+Moved from Bleu's Improved Tooltips 1.21 (`ImprovedTooltips_TournamentReady.lua`) on 2026-12-06 at the author's request, so the UI mod can drop it ahead of the build 345 beta; the author takes it out of Improved Tooltips. Same behavior and layout rules (see the file's header). Differences: the scoreboard wrap goes in on the first `UpdateClient` after `GUIScoreboard` exists (as Join Pool's label) instead of a file hook; the config constants are locals; the icons are cells 5 and 6 of `bleu_tooltip_icons.dds` cut into their own sheet (`crop_dds.pl` in the session scratchpad: level 0 copied, mips rebuilt with a 2x2 box filter); it stands down while `ImprovedTooltips.kShowTournamentReadyLabels` is true, so players with an older Improved Tooltips see one set. Labels stay English, like the Improved Tooltips ones. Adds a client file and a texture: the mod already has client files since v1.2 (see Whitelisting).
+
 ## Testing
 
 - `luac -p` every file (Lua 5.4 at `C:\Users\maost\AppData\Local\Programs\Lua\bin\`; NS2 runs
@@ -873,6 +879,7 @@ Parked or dropped (2026-11-16):
   shuffle, languages), and the even, steady count (v1.8: odd waits with one line, the 5 s, a change
   cancels and restarts, spectators and bots not counted, the line again after a chair change,
   Spanish). Setup lets 5 s pass with 4 humans so older checks start at once. 151 checks.
+- `lua test/tournamentready.lua` (v1.81): the ready labels with a stubbed scoreboard and tournamentmode plugin: the three Shine messages, the tick/cross cells and colors, the ready room and empty teams left out, the row shifted and put back, the countdown dropping the states, the label dropped on a narrow screen, no tournament mode, standing down for Improved Tooltips, no creeping shift, a reloaded plugin. 19 checks.
 - `lua test/skillrequirement.lua`: defaults (off), who is held (tiers, rookie, adagrad cap, MinTier),
   exemptions (user list, permission, bots), password and Thunderdome, Hive skill loading and never
   loading, the ready-room move, the country lookup (request, allowed, other, no lookup for T4,
@@ -903,6 +910,6 @@ Dragon's NSL Mod is whitelisted and does the same, and Dragon is no longer aroun
 
 ## Versioning
 
-Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, released inside v1.62; v1.62 (the author's number): the Player Menu, released 2026-11-30; v1.63 (the author's number): whoever joins the SUD Queue during a gap is ready, F4 readies those queued before, released 2026-12-02; v1.7: Auto Shuffle, and all talk on at the move to the ready room, released 2026-12-03; v1.7a: the SUD Queue counts the nominated commander at commander skill out of the chair, and refuses pairs tipping a far-apart gap past the limit the other way, released 2026-12-04; v1.7b (the author's number): a commander leaving the chair after Auto Shuffle turns all talk back on and unlocks the teams until both chairs are taken again, held bodies let go after 2 minutes with nobody on the server, the SUD Queue limit defaulting to 95, released 2026-12-05; v1.8: `!afkq`, and Auto Shuffle only with an even, steady number of players, released 2026-12-06; v1.81 (the author's number): SUD Queue messages for passed-over players, the waiting pick and an unlock mid-search, a 3 s ready room key grace after placement, "the ready room key (default F4)" in player texts, Skill Requirement held/left log lines, the full !mycomm / !comm list in the console, not yet released). Tag
+Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, released inside v1.62; v1.62 (the author's number): the Player Menu, released 2026-11-30; v1.63 (the author's number): whoever joins the SUD Queue during a gap is ready, F4 readies those queued before, released 2026-12-02; v1.7: Auto Shuffle, and all talk on at the move to the ready room, released 2026-12-03; v1.7a: the SUD Queue counts the nominated commander at commander skill out of the chair, and refuses pairs tipping a far-apart gap past the limit the other way, released 2026-12-04; v1.7b (the author's number): a commander leaving the chair after Auto Shuffle turns all talk back on and unlocks the teams until both chairs are taken again, held bodies let go after 2 minutes with nobody on the server, the SUD Queue limit defaulting to 95, released 2026-12-05; v1.8: `!afkq`, and Auto Shuffle only with an even, steady number of players, released 2026-12-06; v1.81 (the author's number): SUD Queue messages for passed-over players, the waiting pick and an unlock mid-search, a 3 s ready room key grace after placement, "the ready room key (default F4)" in player texts, Skill Requirement held/left log lines, the full !mycomm / !comm list in the console, the ready labels moved from Improved Tooltips, not yet released). Tag
 `vX.Y` (annotated, `"vX.Y - Workshop release"`) only after the author says the Workshop publish
 is live.
