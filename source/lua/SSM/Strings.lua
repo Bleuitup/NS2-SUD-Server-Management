@@ -644,6 +644,10 @@ en.autoshuffle_wait_even = "Both teams have a commander. The %d-second shuffle s
 es.autoshuffle_wait_even = "Los dos equipos tienen comandante. El sorteo de %d segundos empieza cuando haya un número par y estable de jugadores (ahora %d)."
 pt.autoshuffle_wait_even = "Os dois times têm comandante. O sorteio de %d segundos começa quando houver um número par e estável de jogadores (agora %d)."
 
+en.autoshuffle_wait_min = "Both teams have a commander. The %d-second shuffle starts once there are at least %d players (now %d)."
+es.autoshuffle_wait_min = "Los dos equipos tienen comandante. El sorteo de %d segundos empieza cuando haya al menos %d jugadores (ahora %d)."
+pt.autoshuffle_wait_min = "Os dois times têm comandante. O sorteio de %d segundos começa quando houver pelo menos %d jogadores (agora %d)."
+
 en.autoshuffle_unsteady = "The number of players changed, so the shuffle is canceled. It starts over once the number is even and steady."
 es.autoshuffle_unsteady = "Cambió el número de jugadores, así que el sorteo se cancela. Vuelve a empezar cuando el número sea par y estable."
 pt.autoshuffle_unsteady = "O número de jogadores mudou, então o sorteio foi cancelado. Ele recomeça quando o número for par e estável."

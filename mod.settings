@@ -107,6 +107,7 @@ The scope of this mod is bound to simplify admin workload and ease the experienc
 [list]
 [*]Once both teams have a commander before a round, chat says the teams will be shuffled in 10 seconds
 [*]The 10 seconds only start once the number of players on the teams and in the ready room is even and has not changed for 5 seconds. If someone joins or leaves during the 10 seconds, it starts over
+[*]It also needs at least 12 of those players. With fewer, chat says so, and the number is checked again every 10 seconds
 [*]The teams are then shuffled as if a shuffle vote had passed, and all talk is switched off
 [*]If a commander leaves the chair before that, it starts over once both teams have one again
 [*]If a commander leaves the chair after the shuffle, all talk comes back on and the teams are unlocked until both chairs are taken again. The teams are not shuffled again

@@ -392,6 +392,10 @@ teams are shuffled with Shine's shuffle plugin (`voterandom` or `voterandomv2`).
   number that has not changed for 5 seconds. With an odd number, everyone gets one line saying the
   shuffle waits for an even, steady number (and the number now). If the number changes while the 10
   seconds run, they are canceled with a line, and start over once it is even and steady again.
+- **At least 12 players** (v1.81): below `MinPlayers` (12) players the shuffle would place, counted the
+  same way, the 10 seconds do not start. Everyone gets one line saying the shuffle waits for that many
+  (and the number now), and the number is looked at again every `RecheckSeconds` (10). `MinPlayers` 0
+  turns the minimum off.
 - At the end it runs what Shine runs when a shuffle vote passes: the shuffle plugin's own pregame
   settings, chat lines, team swap blocking and vote cooldown. Votes already cast are cleared. If
   `AutoShuffleAtRoundStart` is on, where a passed vote would only switch that off, the teams are
@@ -422,6 +426,8 @@ teams are shuffled with Shine's shuffle plugin (`voterandom` or `voterandomv2`).
 | --- | --- | --- |
 | `Enabled` | `false` | `true` turns the shuffle on for this server |
 | `Seconds` | `10` | from both chairs being taken to the shuffle |
+| `MinPlayers` | `12` | fewest players (teams and ready room) to shuffle; 0 = no minimum |
+| `RecheckSeconds` | `10` | below `MinPlayers`, how often the number is looked at again |
 
 ## Skill requirement
 

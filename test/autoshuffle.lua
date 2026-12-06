@@ -141,12 +141,13 @@ local function Count(p, text)
 end
 local function Seat() comm1.comm, comm2.comm = true, true end
 local function Shuffles() return Plugin.applied + Plugin.instant end
-local kOn = { Enabled = true, Seconds = 10 }
+-- No minimum for the older checks, which run with 4 to 6 players (v1.81 added MinPlayers, default 12).
+local kOn = { Enabled = true, Seconds = 10, MinPlayers = 0 }
 local kStart = "Teams will be shuffled in 10 seconds"
 
 -- Off by default.
 Reset(nil)
-check(Files["SSM_AutoShuffle.json"].Enabled == false and Files["SSM_AutoShuffle.json"].Seconds == 10, "config: off, 10 seconds")
+check(Files["SSM_AutoShuffle.json"].Enabled == false and Files["SSM_AutoShuffle.json"].Seconds == 10 and Files["SSM_AutoShuffle.json"].MinPlayers == 12 and Files["SSM_AutoShuffle.json"].RecheckSeconds == 10, "config: off, 10 seconds, at least 12 players, looked at every 10 seconds")
 Seat(); Run(30)
 check(Shuffles() == 0 and #pub.lines == 0 and not Commands.noshuffle and not Listed["!noshuffle"], "off: nothing, not even the command")
 check(Logged[1]:find("off (Enabled in SSM_AutoShuffle.json)", 1, true), "off: the log says so")
@@ -440,12 +441,66 @@ check(Has(pub2, kStart), "even and steady: starts")
 Reset(kOn); Languages[comm1.client] = "es"; Add("R1", kTeamReadyRoom); Run(5.25); Seat(); Run(0.25)
 check(Has(comm1, "El sorteo de 10 segundos empieza cuando haya un número par y estable de jugadores (ahora 5)."), "Spanish")
 
+-- At least MinPlayers (v1.81): 12 by default, looked at every 10 seconds below that.
+local kOnDefault = { Enabled = true, Seconds = 10 }
+local function AddRoom(n) for i = 1, n do Add("Room" .. i, kTeamReadyRoom) end end
+local kWaitMin = "The 10-second shuffle starts once there are at least 12 players (now 10)."
+Reset(kOnDefault); AddRoom(6); Run(5.25); Seat(); Run(0.25)
+check(Has(pub, kWaitMin) and Has(Players[#Players], kWaitMin) and not Has(pub, kStart), "10 players: everyone told it waits for 12, with the number")
+check(Logs("waiting for at least 12 players (10)"), "logged")
+check(Logs("at least 12 players (looked at every 10 seconds below that)"), "the map-load line has the minimum")
+Run(60)
+check(Shuffles() == 0 and Count(pub, kWaitMin) == 1, "below 12: no counter, said once")
+AddRoom(2); Run(9.5)
+check(not Has(pub, kStart), "12 players: not seen before the next look, 10 seconds after the last")
+Run(0.75)
+check(Has(pub, kStart), "12 players and steady by the next look: the counter starts")
+Run(10.25)
+check(Shuffles() == 1, "and shuffles")
+
+Reset(kOnDefault); AddRoom(8); Run(5.25); Seat(); Run(0.25)
+check(Has(pub, kStart) and not Has(pub, "at least 12 players"), "12 already there when the chairs are taken: starts at once, no wait line")
+
+Reset(kOnDefault); AddRoom(7); Run(5.25); Seat(); Run(0.25)
+check(Has(pub, "now 11).") and not Has(pub, "steady, even number"), "11 players: the minimum line, not the even one")
+AddRoom(1); Run(10.25)
+check(Has(pub, kStart), "12 by the next look, steady: starts")
+
+Reset(kOnDefault); AddRoom(6); Run(5.25); Seat(); Run(5)
+AddRoom(2); Run(2.5)
+check(not Has(pub, kStart), "12 seen at the next look but only 2.5 s steady: waits for steady")
+Run(2.75)
+check(Has(pub, kStart), "then starts once steady 5 s")
+
+Reset(kOnDefault); AddRoom(6); Run(5.25); Seat(); Run(1)
+comm1.comm = false; Run(1); comm1.comm = true; Run(0.25)
+check(Count(pub, kWaitMin) == 2, "a chair left and retaken: told again, looked at at once")
+
+Reset(kOnDefault); AddRoom(8); Run(5.25); Seat(); Run(5)
+for i = #Players, 1, -1 do if Players[i].team == kTeamReadyRoom then table.remove(Players, i) break end end
+Run(0.5)
+check(Has(pub, kUnsteady) and Has(pub, "now 11)."), "one leaves during the counter: canceled, and the minimum line")
+Run(30)
+check(Shuffles() == 0, "11: no shuffle")
+
+Reset({ Enabled = true, Seconds = 10, MinPlayers = 6, RecheckSeconds = 3 }); Run(0); Seat(); Run(0.25)
+check(Has(pub, "at least 6 players (now 4)"), "another minimum: told")
+AddRoom(2); Run(2.75)
+check(not Has(pub, kStart), "another recheck: not before 3 s")
+Run(5.5)
+check(Has(pub, kStart), "another minimum and recheck: kept")
+Reset({ Enabled = true, Seconds = 10, MinPlayers = "x" }); AddRoom(6); Run(5.25); Seat(); Run(0.25)
+check(Has(pub, kWaitMin), "a bad minimum falls back to 12")
+
+Reset(kOnDefault); Languages[comm1.client], Languages[comm2.client] = "es", "pt"; AddRoom(6); Run(5.25); Seat(); Run(0.25)
+check(Has(comm1, "cuando haya al menos 12 jugadores (ahora 10).") and Has(comm2, "quando houver pelo menos 12 jogadores (agora 10)."), "the minimum line in Spanish and Portuguese")
+
 -- Settings.
-Reset({ Enabled = true, Seconds = 20 }); Seat(); Run(19)
+Reset({ Enabled = true, Seconds = 20, MinPlayers = 0 }); Seat(); Run(19)
 check(Shuffles() == 0 and Has(pub, "in 20 seconds"), "another length: told")
 Run(2)
 check(Shuffles() == 1, "another length: kept")
-Reset({ Enabled = true, Seconds = "x" }); Seat(); Run(11)
+Reset({ Enabled = true, Seconds = "x", MinPlayers = 0 }); Seat(); Run(11)
 check(Shuffles() == 1, "a bad length falls back to 10")
 Reset({ Enabled = "yes" }); Seat(); Run(30)
 check(Shuffles() == 0, "only true turns it on")

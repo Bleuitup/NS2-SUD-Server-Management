@@ -20,6 +20,9 @@
 --     left out) are an even number that has not changed for kSteadySeconds. Both chairs taken with
 --     an odd number: one line saying the shuffle waits for that. The number changing while the
 --     counter runs stops it with a line; it starts over once the number is even and steady again.
+--   * At least MinPlayers (12) of them (v1.81, author 2026-12-06: "only activate it if it would
+--     shuffle at least 12 players. Otherwise check every X seconds. Say every 10"). Below that,
+--     with both chairs taken: one line, and a fresh look every RecheckSeconds (10). 0 = no minimum.
 --
 -- A commander backing out (v1.7b, the author's pick 2026-12-04): after the shuffle and before the
 -- round starts, once both chairs have been taken, a team without a commander for kStepOutSeconds
@@ -36,7 +39,7 @@
 -- are taken, so this needs Shine's tournamentmode (or its pregame) to wait longer than the counter.
 
 local kConfigFile = "SSM_AutoShuffle.json"
-local kDefaultConfig = { Enabled = false, Seconds = 10 }
+local kDefaultConfig = { Enabled = false, Seconds = 10, MinPlayers = 12, RecheckSeconds = 10 }
 
 local kCheckSeconds = 0.25
 local kStepOutSeconds = 3
@@ -48,6 +51,8 @@ if type(Config) ~= "table" then
     Config = {}
 end
 local seconds = math.max(1, math.floor(tonumber(Config.Seconds) or kDefaultConfig.Seconds))
+local minPlayers = math.max(0, math.floor(tonumber(Config.MinPlayers) or kDefaultConfig.MinPlayers))
+local recheckSeconds = math.max(1, math.floor(tonumber(Config.RecheckSeconds) or kDefaultConfig.RecheckSeconds))
 
 local endsAt                -- when the running counter ends; nil when none runs
 local shuffleTimeAtStart    -- the plugin's LastShuffleTime when the counter started
@@ -59,6 +64,10 @@ local countSeen             -- humans the shuffle would place, as last seen
 local countSince            -- when that number last changed
 local countAtStart          -- the number when the counter started
 local waitSaid = false      -- the "waiting for an even number" line was said for this wait
+
+-- At least MinPlayers (v1.81).
+local lookAgainAt           -- below the minimum: when to look again; nil when not waiting
+local minSaid = false       -- the "waiting for more players" line was said for this wait
 
 -- After the shuffle (v1.7b).
 local shuffled = false      -- this pregame's teams were shuffled, by the counter or meanwhile
@@ -263,6 +272,7 @@ local function Update(now)
     if humans == 0 then
         done, endsAt = false, nil
         countSeen, waitSaid = nil, false
+        lookAgainAt, minSaid = nil, false
         ResetStepOut()
         return
     end
@@ -279,6 +289,20 @@ local function Update(now)
 
     if not endsAt then
         if allowed and bothSeated and HasEnoughPlayers(plugin) then
+            -- Below the minimum the number is only looked at every recheckSeconds.
+            if lookAgainAt and now < lookAgainAt then
+                return
+            end
+            if countSeen < minPlayers then
+                lookAgainAt = now + recheckSeconds
+                if not minSaid then
+                    minSaid = true
+                    SayToEveryone("autoshuffle_wait_min", seconds, minPlayers, countSeen)
+                    Log(string.format("waiting for at least %d players (%d)", minPlayers, countSeen))
+                end
+                return
+            end
+            lookAgainAt = nil
             local even = countSeen % 2 == 0
             if even and now - countSince >= kSteadySeconds then
                 endsAt = now + seconds
@@ -286,6 +310,7 @@ local function Update(now)
                 queuedAtStart = plugin.ShuffleOnNextRound
                 countAtStart = countSeen
                 waitSaid = false
+                minSaid = false
                 SayToEveryone("autoshuffle_start", seconds)
             elseif not even and not waitSaid then
                 waitSaid = true
@@ -293,7 +318,7 @@ local function Update(now)
                 Log(string.format("waiting for an even number of players (%d)", countSeen))
             end
         else
-            waitSaid = false
+            waitSaid, minSaid, lookAgainAt = false, false, nil
         end
         return
     end
@@ -375,5 +400,5 @@ if Config.Enabled == true then
 end
 
 Log(Config.Enabled == true
-    and string.format("on: %d seconds after both teams have a commander, not on Thunderdome or with a password", seconds)
+    and string.format("on: %d seconds after both teams have a commander, at least %d players (looked at every %d seconds below that), not on Thunderdome or with a password", seconds, minPlayers, recheckSeconds)
     or ("off (Enabled in " .. kConfigFile .. ")"))
