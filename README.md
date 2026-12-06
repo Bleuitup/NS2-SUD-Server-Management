@@ -218,14 +218,30 @@ On every server, ported from Dragon's NSL Mod.
   game removes them as usual and someone else can take command right away. Whatever they had is
   lost.
 
+### Going AFK: `!afkq` (v1.8)
+
+- A living player on Marines or Aliens types `!afkq` during a round: they go to the ready room
+  and their body stays in the game as `[AFK] Name`, held exactly like a disconnected player's
+  (gear, resources, slot; killable; let go if it dies, at round reset, or with nobody on the
+  server for 2 minutes). Everyone is told which team to join to take their place. No pause.
+- Anyone who joins that team takes the body over, and `sud_swap` works on it, as above.
+- **`!afkq` again** from the ready room or spectator puts them back into their body if nobody took
+  it, even with the teams locked. Joining that team the usual way also gives them their own body
+  first. If it is gone they are told to join as usual. Disconnecting and reconnecting while it is
+  held also puts them straight back in.
+- A commander is refused (leave the chair or hive first). A dead player is just moved to the
+  ready room; the game keeps their resources for when they rejoin that team. No limit on how
+  often.
+
 ### Server settings
 
 `SSM_SavedPlayers.json` in the server's config folder, created on first run:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `Enabled` | `true` | `false`: disconnecting players are not kept (`sud_swap` still swaps players) |
+| `Enabled` | `true` | `false`: disconnecting players are not kept and `!afkq` is off (`sud_swap` still swaps players) |
 | `KeepCommandersInPublicGames` | `false` | `true`: commanders are kept in public games too |
+| `AfkEnabled` | `true` | `false`: `!afkq` is off |
 
 ## Join pool
 

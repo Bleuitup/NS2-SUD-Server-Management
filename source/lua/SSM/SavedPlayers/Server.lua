@@ -39,6 +39,13 @@
 --     2026-11-26). Elsewhere a held commander blocks the chair or hive with nobody to pause the
 --     game, so the game removes them as usual and someone else can take command at once. Whatever
 --     they had is lost. KeepCommandersInPublicGames (false) keeps them everywhere.
+--   * !afkq (v1.8, author 2026-12-05): a living player on a team during a round goes to the ready
+--     room and their body is held as "[AFK] Name", the same way as a disconnect: anyone joining
+--     that team takes it over, sud_swap works on it, it is let go if it dies. No pause. !afkq again
+--     from the ready room or spectator puts them back in, past Lockteams, if nobody took it;
+--     joining that team the usual way also gives them their own body first. A commander is
+--     refused (leave the chair first). A dead player is just moved to the ready room, the game
+--     keeping their resources. No limit on how often. AfkEnabled (true) is its off switch.
 --
 -- Left out of the port: NSL's referee list command and its bot-controller and virtual-move hooks,
 -- which build 345 no longer needs (a placeholder has no bot attached, so vanilla gives it an empty
@@ -47,8 +54,9 @@
 
 local kSettingsFile = "SSM_SavedPlayers.json"
 local kDefaultSettings = {
-    Enabled = true,                       -- false: disconnecting players are not kept
-    KeepCommandersInPublicGames = false   -- true: commanders are kept where the game cannot pause
+    Enabled = true,                       -- false: disconnecting players are not kept, and no !afkq
+    KeepCommandersInPublicGames = false,  -- true: commanders are kept where the game cannot pause
+    AfkEnabled = true                     -- false: no !afkq
 }
 
 local settings = LoadConfigFile(kSettingsFile, kDefaultSettings, true)
@@ -58,16 +66,23 @@ end
 if type(settings.KeepCommandersInPublicGames) ~= "boolean" then
     settings.KeepCommandersInPublicGames = false
 end
+if type(settings.AfkEnabled) ~= "boolean" then
+    settings.AfkEnabled = true
+end
 
 local unpack = table.unpack or unpack
 
 local kDisconnectTag = "[D/C] "
+local kAfkTag = "[AFK] "
 local kTeamNames = { [kTeam1Index] = "Marines", [kTeam2Index] = "Aliens" }
 
--- [steamId of the disconnected player] = { client = placeholder, name = their name, team, at }
+-- [steamId of the disconnected or AFK player] = { client = placeholder, name = their name, team,
+-- at, tag = the name's tag }
 local Held = {}
 -- [steamId] = that person's ScoringMixin data while someone else plays their body.
 local Stash = {}
+-- [steamId] = true: went AFK this round and is not back in their body (to tell them it is gone).
+local Afk = {}
 
 local dontCreatePlayerOnConnect = false
 local internalMove = false       -- our own JoinTeam calls: no takeover, no slot checks
@@ -130,7 +145,7 @@ function SSM.SavedPlayers_OldestHeld(teamNumber)
     if not body then
         return nil
     end
-    return { owner = ownerId, name = held.name, class = body:GetClassName() }
+    return { owner = ownerId, name = held.tag .. held.name, class = body:GetClassName() }
 end
 
 local function GetHumanClient(player)
@@ -199,6 +214,13 @@ local function StoreDisconnectedTeamPlayer(gamerules, client)
     local id = client:GetUserId()
     local name = player:GetName()
 
+    -- One body per person (v1.8): someone whose AFK body is still held and who then played on the
+    -- other team is not kept a second time.
+    if Held[id] then
+        Log(string.format("not kept %s (a body of theirs is already held, %s)", name, kTeamNames[teamNumber]))
+        return
+    end
+
     -- Only a living player is kept (v1.3c, author 2026-11-22). A dead one is a corpse that never
     -- turns into a respawning player while held: on the live 8v8 (2026-11-22) a player who died
     -- and then timed out was kept, and whoever took the body over could not spawn. The game keeps
@@ -251,7 +273,7 @@ local function StoreDisconnectedTeamPlayer(gamerules, client)
     -- player it points at, and this body stays.
     ReplacePlayerInfo(player, CreateEntity(PlayerInfoEntity.kMapName))
 
-    Held[id] = { client = newclient, name = name, team = teamNumber, at = Shared.GetTime(true) }
+    Held[id] = { client = newclient, name = name, team = teamNumber, at = Shared.GetTime(true), tag = kDisconnectTag }
 
     Log(string.format("kept %s (%s, %s)", name, player:GetClassName(), kTeamNames[teamNumber]))
 
@@ -432,9 +454,12 @@ local function PutIntoBody(client, ownerId, joined)
     player.isCached = true
 
     Held[ownerId] = nil
+    if isOwner then
+        Afk[ownerId] = nil
+    end
     Server.DisconnectClient(held.client)
 
-    -- The person's entry replaces the body's "[D/C]" one.
+    -- The person's entry replaces the body's "[D/C]" or "[AFK]" one.
     ReplacePlayerInfo(body, playerInfo)
     -- Set directly: Player:SetName makes names unique, and the throwaway player may still carry
     -- this name, which would turn it into "Name (2)" (GitHub issue #1). It is already a valid name.
@@ -485,12 +510,22 @@ oldOnClientConnect = Class_ReplaceMethod("NS2Gamerules", "OnClientConnect", func
 
 end)
 
+-- The body a player joining that team gets: their own if it is held there (v1.8: back from !afkq
+-- through the door), else the one held longest.
+local function BodyToTake(client, teamNumber)
+    local own = Held[client:GetUserId()]
+    if own and own.team == teamNumber then
+        return client:GetUserId()
+    end
+    return OldestHeldOnTeam(teamNumber)
+end
+
 -- Joining a team that holds a body takes it over.
 local oldJoinTeam
 oldJoinTeam = Class_ReplaceMethod("NS2Gamerules", "JoinTeam", function(self, player, newTeamNumber, force, ...)
 
     local client = not internalMove and GetHumanClient(player)
-    local ownerId = client and player:GetTeamNumber() ~= newTeamNumber and OldestHeldOnTeam(newTeamNumber)
+    local ownerId = client and player:GetTeamNumber() ~= newTeamNumber and BodyToTake(client, newTeamNumber)
     if not ownerId then
         return oldJoinTeam(self, player, newTeamNumber, force, ...)
     end
@@ -508,7 +543,11 @@ oldJoinTeam = Class_ReplaceMethod("NS2Gamerules", "JoinTeam", function(self, pla
         local ok, moved = pcall(PutIntoBody, client, ownerId, newPlayer)
         if ok and moved then
             local now = client:GetControllingPlayer()
-            SayAll(string.format("%s took %s's place.", now:GetName(), heldName))
+            if client:GetUserId() == ownerId then
+                SayAll(string.format("%s is back in the game.", now:GetName()))
+            else
+                SayAll(string.format("%s took %s's place.", now:GetName(), heldName))
+            end
             return success, now
         elseif not ok then
             Log("error in a takeover: " .. tostring(moved))
@@ -593,9 +632,10 @@ local function FindTargets(text)
     local id = tonumber(text)
     local exact, partial = {}, {}
 
-    local function Consider(target, name)
+    -- tag: a held body's "[D/C] " or "[AFK] ", so the name as shown matches exactly too.
+    local function Consider(target, name, tag)
         local lower = string.lower(name)
-        if lower == wanted or lower == string.lower(kDisconnectTag) .. wanted then
+        if lower == wanted or (tag and string.lower(tag) .. lower == wanted) then
             exact[#exact + 1] = target
         elseif string.find(lower, wanted, 1, true) then
             partial[#partial + 1] = target
@@ -603,11 +643,11 @@ local function FindTargets(text)
     end
 
     for steamId, held in pairs(Held) do
-        local target = { held = steamId, name = kDisconnectTag .. held.name, team = held.team }
+        local target = { held = steamId, name = held.tag .. held.name, team = held.team }
         if id and id == steamId then
             return { target }
         end
-        Consider(target, held.name)
+        Consider(target, held.name, held.tag)
     end
 
     local byId
@@ -730,6 +770,147 @@ end
 Event.Hook("Console_sud_swap", OnSwap)
 SSM.ListCommand("sud_swap", "cmd_sud_swap", true)
 
+-- !afkq (v1.8) ------------------------------------------------------------------------------------
+
+local function Tell(client, key, ...)
+    SSM.Notify(client, SSM.Text(SSM.LanguageOf(client), key, ...))
+end
+
+-- Holds the body as "[AFK] Name" and moves the person to the ready room. The person gets a stand-in
+-- on their team first, a dead player of that team, which the game's own forced move to the ready
+-- room then replaces: that move does what F4 does (spawn spot, the lifeform shown there, the round
+-- report's exit time, the client's team). Returns true on success.
+local function GoAfk(gamerules, client, player)
+
+    local id, name, teamNumber = client:GetUserId(), player:GetName(), player:GetTeamNumber()
+    local team = gamerules.GetTeam and gamerules:GetTeam(teamNumber)
+    local mapName = team and team.GetSpectatorMapName and team:GetSpectatorMapName() or Skulk.kMapName
+
+    dontCreatePlayerOnConnect = true
+    local newclient = Server.AddVirtualClient()
+    dontCreatePlayerOnConnect = false
+    if not newclient then
+        Log("could not create a placeholder for " .. name)
+        return false
+    end
+
+    local stand = CreateEntity(mapName, Vector(0, 0, 0), teamNumber)
+    if not stand then
+        Server.DisconnectClient(newclient)
+        return false
+    end
+    -- In the ready room they show as the lifeform they left, as with F4.
+    stand.previousMapName = player:GetMapName()
+    -- Set directly: the body still carries the name, and SetName would make it "Name (2)".
+    stand.name = name
+    Apply(stand, Snapshot(player))
+    -- The resources stay with the body. The game saves the stand-in's as what the person had on
+    -- that team, so a body taken over is not paid twice.
+    stand:SetResources(0)
+
+    local playerInfo = player:GetPlayerInfo()
+    player.playerInfo = nil
+    player:RemoveSpectators(nil)
+    player:SetControllerClient(newclient)
+    stand:SetControllerClient(client)
+    stand:SetPlayerInfo(playerInfo)
+
+    player.isCached = true
+    player:SetName(kAfkTag .. name)
+    ReplacePlayerInfo(player, CreateEntity(PlayerInfoEntity.kMapName))
+
+    Held[id] = { client = newclient, name = name, team = teamNumber, at = Shared.GetTime(true), tag = kAfkTag }
+
+    internalMove = true
+    local ok, success = pcall(gamerules.JoinTeam, gamerules, stand, kTeamReadyRoom, true)
+    internalMove = false
+    if ok and success then
+        Afk[id] = true
+        Log(string.format("%s went AFK (%s, %s)", name, player:GetClassName(), kTeamNames[teamNumber]))
+        return true
+    end
+
+    -- Undo: the person goes back into the body, as if they had joined the team.
+    Log("could not move " .. name .. " to the ready room: " .. tostring(success))
+    local now = client:GetControllingPlayer()
+    if not (Held[id] and now and pcall(PutIntoBody, client, id, now)) then
+        Log("could not put " .. name .. " back into their body")
+    end
+    return false
+
+end
+
+local function OnAfk(client)
+
+    if not client then
+        return
+    end
+    if not (settings.Enabled and settings.AfkEnabled) then
+        Tell(client, "afk_off")
+        return
+    end
+
+    local gamerules = GetGamerules()
+    local player = client:GetControllingPlayer()
+    if not (gamerules and player and gamerules:GetGameStarted()) then
+        Tell(client, "afk_not_live")
+        return
+    end
+
+    local id = client:GetUserId()
+    local teamNumber = player:GetTeamNumber()
+
+    -- From the ready room or spectator: back into their own body.
+    if teamNumber ~= kTeam1Index and teamNumber ~= kTeam2Index then
+        if Held[id] then
+            local ok, result = pcall(PutIntoBody, client, id)
+            if ok and result then
+                SayAll(string.format("%s is back in the game.", client:GetControllingPlayer():GetName()))
+                return
+            end
+            if not ok then
+                Log("error putting a player back: " .. tostring(result))
+            end
+        end
+        Tell(client, Afk[id] and "afk_gone" or "afk_not_on_team")
+        return
+    end
+
+    if Held[id] then
+        Tell(client, "afk_already_held")
+        return
+    end
+    if player:isa("Commander") then
+        Tell(client, "afk_commander")
+        return
+    end
+
+    -- Dead: nothing to hold, just the ready room. The game keeps their resources for that team.
+    if IsDead(player) then
+        local ok, success = pcall(gamerules.JoinTeam, gamerules, player, kTeamReadyRoom)
+        if not ok then
+            Log("error moving a dead player to the ready room: " .. tostring(success))
+        end
+        Tell(client, ok and success and "afk_dead" or "afk_failed")
+        return
+    end
+
+    local ok, result = pcall(GoAfk, gamerules, client, player)
+    if not ok then
+        Log("error at !afkq: " .. tostring(result))
+    end
+    if ok and result then
+        SayAll(string.format("%s went AFK. Join the %s to take their place.", Held[id].name, kTeamNames[teamNumber]))
+        Tell(client, "afk_done")
+    else
+        Tell(client, "afk_failed")
+    end
+
+end
+
+SSM.AddChatCommand("afkq", OnAfk)
+SSM.ListCommand("!afkq", "cmd_afkq")
+
 -- Round reset: remove any saved players still waiting ---------------------------------------------
 
 local oldResetGame
@@ -743,6 +924,7 @@ oldResetGame = Class_ReplaceMethod("NS2Gamerules", "ResetGame", function(self, .
     end
     Held = {}
     Stash = {}
+    Afk = {}
     for i = 1, #toDisconnect do
         Server.DisconnectClient(toDisconnect[i])
     end

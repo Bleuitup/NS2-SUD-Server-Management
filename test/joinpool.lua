@@ -820,7 +820,7 @@ local function Hold(player, owner, class)
     SSM.SavedPlayers_HeldCount = function() return held.player.client.virtual and 1 or 0 end
     SSM.SavedPlayers_OldestHeld = function(team)
         if held.player.client.virtual and held.player.team == team then
-            return { owner = held.owner, name = "Juan", class = held.class }
+            return { owner = held.owner, name = "[D/C] Juan", class = held.class }
         end
     end
     return held

@@ -305,6 +305,24 @@ one client fix (below).
   `StoreDisconnectedTeamPlayer` returns before keeping them and the game's own disconnect removes
   them ("whatever they had is lost": author, "yes, absolutely"). `KeepCommandersInPublicGames`
   (false) keeps them everywhere. Untested in game: that the chair or hive frees at once.
+- **`!afkq` (v1.8, author 2026-12-05; first asked as `!afk`, renamed "for consistency"):** a living
+  player on Marines or Aliens during a round goes to the ready room and their body is held as
+  `[AFK] Name` (`Held[id].tag`; disconnects carry `[D/C] `), the same as a disconnect. The author's
+  picks: `!afkq` again from the bench puts them back (`PutIntoBody`, forced, past Lockteams) and
+  joining that team gives them their own body first (`BodyToTake`, said as "is back in the game");
+  commanders refused; a dead player just goes to the ready room (unforced, as F4, the game keeps
+  their pres); no limit or cooldown; no pause. `AfkEnabled` (true) in `SSM_SavedPlayers.json`.
+  How: `GoAfk` makes a placeholder and a stand-in for the person, a dead player of that team
+  (`team:GetSpectatorMapName()`, `previousMapName` = the body's, so the ready room shows the
+  lifeform as F4 would), hands the client and its scoreboard entry to the stand-in, gives the body
+  a new `[AFK]` entry, then runs the game's own forced `JoinTeam(stand, kTeamReadyRoom)` (spawn
+  spot, exit time, `SetClientTeamNumber`). The stand-in's pres are set to 0 so `clientpres` cannot
+  pay a taken-over body twice. A failed move puts the person back into the body. `Afk[id]` only
+  tells them "gone" later. One body per person: a disconnect while a body of theirs is already held
+  is not kept (also guards the old disconnect path). Reconnecting while the AFK body is held puts
+  them straight back in, as for a disconnect. The SUD Queue's uneven fill shows the body as
+  `[AFK] Name` (`SavedPlayers_OldestHeld` now returns the tagged name; the string lost its literal
+  `[D/C]`). Not checked in game: the stand-in's hand-over and the ready room spawn.
 - **Scoreboard entry** (v1.3c): vanilla `Gamerules:OnClientDisconnect` compares
   `playerInfo.clientIndex`, a field `PlayerInfoEntity` never sets, so it never destroys anything;
   an entry goes when its player is destroyed (`Player:OnDestroy`) or is gone (`UpdateScore`). So
@@ -698,6 +716,7 @@ talk off.
 
 ## Open threads (remind the author)
 
+- **v1.8 built 2026-12-05 on `feat/afkq`, not published:** `!afkq` (see Saved Players). To see in game: the hand-over to the ready room (lifeform shown, spawn spot, the client's team), the `[AFK]` row, coming back with `!afkq` on locked teams, a takeover, the uneven fill picking it up.
 - **v1.7b released 2026-12-05** (Workshop 19:53 UTC, change note "1.7b", tag `v1.7b` on `dac2ca8`; includes the held-body release and the 95 default below), not yet tried in game: a commander leaving the chair after Auto Shuffle turns all talk on and unlocks Lockteams, both back on when both chairs are taken again (see Auto Shuffle). Needs Auto Shuffle on, so only the 8v8 for now. To see in game: the 3 s, the lines, Shine's all talk lines, Lockteams' lock flag being enough to block joins again.
 - **Held bodies let go after 2 minutes with nobody on the server, released in v1.7b 2026-12-05**, not yet tried in game: after the 8v8 ran about 21 h on two held bodies (see Saved Players). Same day the author asked the Server Administration session to raise the 8v8's `MaxDifference` to 95 in `SSM_JoinPool.json` (a server setting, no code change); done 2026-12-05 19:38 UTC (backup `SSM_JoinPool.json.bak-20261205T193846Z`), and the 6v6 at 19:41 UTC (backup `.bak-20261205T194159Z`), both at the author's request. The code default is now 95 too (author picked it so the description could say "defaults to 95"); the description says 95, the default, each server can set its own.
 - **v1.7a released 2026-12-04** (Workshop 03:34 UTC, change note "V 1.7a handling for off the chair comms", tag `v1.7a`), not yet tried in game: the SUD Queue's commander and over-limit fixes (see Join Pool). Reported by the Server Administration session from the 8v8's 4 Dec tram round; the author picked fixes 1 and 2, not the joiner skill cap.
@@ -830,7 +849,7 @@ Parked or dropped (2026-11-16):
   Connect leaving them alone, `sud_swap` (access, commander rule, names, swap back with stats),
   round reset, the off switch, dead players not kept and a held body that dies let go with its
   pres kept (v1.3c), one scoreboard entry per body and none left over, commanders only kept where
-  the pause is allowed or with `KeepCommandersInPublicGames` (v1.5), what the Join Pool reads (v1.61a), held bodies let go after 2 minutes with nobody on the server (the wait, reconnecting in time, starting over, a spectator counting). 87 checks. Not the engine hand-over
+  the pause is allowed or with `KeepCommandersInPublicGames` (v1.5), what the Join Pool reads (v1.61a), held bodies let go after 2 minutes with nobody on the server (the wait, reconnecting in time, starting over, a spectator counting), and `!afkq` (v1.8: the hold, the person in the ready room with their stats and entry, back by `!afkq` past the lock and through the door to their own body, takeover, "gone", `sud_swap` by the `[AFK]` name, commander and spectator refusals, dead players, one body per person, reconnecting, Spanish, reset, the switch, `!help`). 123 checks. Not the engine hand-over
   itself.
 - `lua test/alltalk.lua`: on at map load and at the move to the ready room (not at round end),
   Shine's line only when it changes, not saved, an admin's off kept until then, `AllTalkOff` and
@@ -872,6 +891,6 @@ Dragon's NSL Mod is whitelisted and does the same, and Dragon is no longer aroun
 
 ## Versioning
 
-Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, released inside v1.62; v1.62 (the author's number): the Player Menu, released 2026-11-30; v1.63 (the author's number): whoever joins the SUD Queue during a gap is ready, F4 readies those queued before, released 2026-12-02; v1.7: Auto Shuffle, and all talk on at the move to the ready room, released 2026-12-03; v1.7a: the SUD Queue counts the nominated commander at commander skill out of the chair, and refuses pairs tipping a far-apart gap past the limit the other way, released 2026-12-04; v1.7b (the author's number): a commander leaving the chair after Auto Shuffle turns all talk back on and unlocks the teams until both chairs are taken again, held bodies let go after 2 minutes with nobody on the server, the SUD Queue limit defaulting to 95, released 2026-12-05). Tag
+Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, released inside v1.62; v1.62 (the author's number): the Player Menu, released 2026-11-30; v1.63 (the author's number): whoever joins the SUD Queue during a gap is ready, F4 readies those queued before, released 2026-12-02; v1.7: Auto Shuffle, and all talk on at the move to the ready room, released 2026-12-03; v1.7a: the SUD Queue counts the nominated commander at commander skill out of the chair, and refuses pairs tipping a far-apart gap past the limit the other way, released 2026-12-04; v1.7b (the author's number): a commander leaving the chair after Auto Shuffle turns all talk back on and unlocks the teams until both chairs are taken again, held bodies let go after 2 minutes with nobody on the server, the SUD Queue limit defaulting to 95, released 2026-12-05; v1.8: `!afkq`, built 2026-12-05). Tag
 `vX.Y` (annotated, `"vX.Y - Workshop release"`) only after the author says the Workshop publish
 is live.

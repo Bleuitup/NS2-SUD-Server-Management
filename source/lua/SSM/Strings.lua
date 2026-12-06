@@ -190,6 +190,47 @@ en.swap_failed = "The swap did not work. The server log has the details."
 es.swap_failed = "El intercambio no funcionó. El log del servidor tiene los detalles."
 pt.swap_failed = "A troca não funcionou. O log do servidor tem os detalhes."
 
+-- !afkq (Saved Players, v1.8)
+en.cmd_afkq = "Go to the ready room and leave your body in the game for someone to take over; type it again to get back in"
+es.cmd_afkq = "Ir a la sala de espera y dejar el cuerpo en la partida para que otro tome el lugar; escribirlo de nuevo para volver"
+pt.cmd_afkq = "Ir para a sala de espera e deixar o corpo no jogo para outro assumir; digitar de novo para voltar"
+
+en.afk_done = "You are AFK. Your body stays in the game for someone to take over. Type !afkq again to get back in."
+es.afk_done = "Estado: AFK. El cuerpo queda en la partida para que otro tome el lugar. Escribir !afkq de nuevo para volver."
+pt.afk_done = "Você está AFK. Seu corpo fica no jogo para outro assumir. Digite !afkq de novo para voltar."
+
+en.afk_dead = "You were dead, so you are just in the ready room. The game keeps your resources for when you rejoin your team."
+es.afk_dead = "Sin vida en ese momento: solo pasó a la sala de espera. El juego guarda los recursos para cuando vuelva al equipo."
+pt.afk_dead = "Você estava morto, então só foi para a sala de espera. O jogo guarda seus recursos para quando voltar ao time."
+
+en.afk_commander = "Leave the command chair or hive first, then type !afkq."
+es.afk_commander = "Primero salir de la silla o de la colmena, y luego escribir !afkq."
+pt.afk_commander = "Saia primeiro da cadeira ou da colmeia, depois digite !afkq."
+
+en.afk_not_live = "!afkq only works during a round."
+es.afk_not_live = "!afkq solo funciona durante una partida."
+pt.afk_not_live = "!afkq só funciona durante uma partida."
+
+en.afk_not_on_team = "Only players on Marines or Aliens can go AFK."
+es.afk_not_on_team = "Solo los jugadores de Marines o Aliens pueden ponerse AFK."
+pt.afk_not_on_team = "Só jogadores de Marines ou Aliens podem ficar AFK."
+
+en.afk_gone = "Your body was taken over or is gone. Join a team as usual."
+es.afk_gone = "Otro jugador tomó el cuerpo, o ya no está. Entrar a un equipo como siempre."
+pt.afk_gone = "Seu corpo foi assumido por outro ou não existe mais. Entre num time como sempre."
+
+en.afk_already_held = "A body of yours is already held on the other team. Only one at a time."
+es.afk_already_held = "Ya hay un cuerpo propio guardado en el otro equipo. Solo uno a la vez."
+pt.afk_already_held = "Já há um corpo seu guardado no outro time. Só um por vez."
+
+en.afk_failed = "That did not work. The server log has the details."
+es.afk_failed = "No funcionó. El log del servidor tiene los detalles."
+pt.afk_failed = "Não funcionou. O log do servidor tem os detalhes."
+
+en.afk_off = "!afkq is off on this server."
+es.afk_off = "!afkq está desactivado en este servidor."
+pt.afk_off = "!afkq está desativado neste servidor."
+
 -- Join Pool. Team names stay as the game shows them in every language.
 en.team_marines = "Marines"
 es.team_marines = "Marines"
@@ -497,9 +538,9 @@ en.joinpool_uneven_pick = "Teams are %dv%d. %d ready in the SUD Queue. %s is the
 es.joinpool_uneven_pick = "Los equipos están %dv%d. %d listos en la SUD Queue. %s es quien mejor encaja por elo en %s. Diferencia promedio entre equipos después de entrar: %s."
 pt.joinpool_uneven_pick = "Os times estão %dv%d. %d prontos na SUD Queue. %s é quem melhor encaixa por elo nos %s. Diferença média entre os times depois de entrar: %s."
 
-en.joinpool_uneven_pick_body = "They would take over [D/C] %s (%s)."
-es.joinpool_uneven_pick_body = "Tomaría el lugar de [D/C] %s (%s)."
-pt.joinpool_uneven_pick_body = "Assumiria o lugar de [D/C] %s (%s)."
+en.joinpool_uneven_pick_body = "They would take over %s (%s)."
+es.joinpool_uneven_pick_body = "Tomaría el lugar de %s (%s)."
+pt.joinpool_uneven_pick_body = "Assumiria o lugar de %s (%s)."
 
 en.joinpool_uneven_pick_okq = "Type !okq to approve."
 es.joinpool_uneven_pick_okq = "Escriba !okq para aprobar."

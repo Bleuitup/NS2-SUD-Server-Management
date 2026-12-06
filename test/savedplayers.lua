@@ -117,6 +117,8 @@ local function NewEntity(team, className)
         p.name = name
     end
     player.GetClassName = function(p) return p.className end
+    player.GetMapName = function(p) return string.lower(p.className) end
+    player.SetResources = function(p, value) p.pres = value end
     player.isa = function(p, name)
         return (name == "Commander" and p.commander == true) or (name == "Spectator" and p.className == "Spectator")
     end
@@ -181,7 +183,8 @@ local function LoadServer()
         NotifyDualColour = function(_, client, _, _, _, _, _, _, _, text)
             Sent[#Sent + 1] = { client = client, text = text }
         end,
-        HasAccess = function(_, client, command) return command == "sud_swap" and Admins[client.steamId] == true end
+        HasAccess = function(_, client, command) return command == "sud_swap" and Admins[client.steamId] == true end,
+        Hook = { Add = function(name, id, fn) if name == "PlayerSay" then ChatHook = fn end end }
     }
 
     Server = {
@@ -293,6 +296,18 @@ local function Body(name)
     for _, p in ipairs(Players) do if p.name == name then return p end end
 end
 
+-- A chat line typed by a client; true when the mod's router took it.
+local function Chat(client, text)
+    return ChatHook(client, { message = text }) == ""
+end
+
+-- The last private chat line to a client.
+local function ToldLast(client)
+    for i = #Sent, 1, -1 do
+        if Sent[i].client == client then return Sent[i].text end
+    end
+end
+
 local function SaidToAll(text)
     for _, line in ipairs(Sent) do
         if line.client == nil and line.text == text then return true end
@@ -332,7 +347,7 @@ check(TeamCount(1) == 2, "the body still counts on its team")
 
 -- What the Join Pool reads for the uneven fill (v1.61a).
 local oldest = SSM.SavedPlayers_OldestHeld(1)
-check(oldest and oldest.owner == 2 and oldest.name == "Bleu" and oldest.class == "JetpackMarine", "OldestHeld: whose body and what it is")
+check(oldest and oldest.owner == 2 and oldest.name == "[D/C] Bleu" and oldest.class == "JetpackMarine", "OldestHeld: whose body and what it is")
 check(SSM.SavedPlayers_OldestHeld(2) == nil, "OldestHeld: none on the other team")
 check(SSM.SavedPlayers_HeldCount() == 1, "HeldCount")
 check(SSM.SavedPlayers_IsPlaceholder(bleuBody.client) and not SSM.SavedPlayers_IsPlaceholder(ana), "IsPlaceholder: the placeholder, not a person")
@@ -628,6 +643,134 @@ check(SSM.SavedPlayers_IsHeld(1), "Ana is kept")
 Gamerules:ResetGame()
 check(not SSM.SavedPlayers_IsHeld(1) and Body("[D/C] Ana") == nil, "a round reset removes held bodies")
 check(StaleRows() == 0, "and their scoreboard entries")
+
+-- ---------------------------------------------------------------------------------------------
+-- !afkq (v1.8)
+
+Files["SSM_SavedPlayers.json"] = nil
+LoadServer()
+Players, Infos, Sent, SUDLog = {}, {}, {}, {}
+Run(1)
+local mia, tom, eva, kai = Connect(31, "Mia"), Connect(32, "Tom"), Connect(33, "Eva"), Connect(34, "Kai")
+Join(mia, 1) Join(tom, 2) Join(eva, 1) Join(kai, 2)
+
+check(Chat(mia, "!afkq") and ToldLast(mia) == "!afkq only works during a round." and mia.player.team == 1,
+    "before the round: refused, typed line taken out of chat")
+
+Gamerules.state = kGameState.Started
+local miaBody = mia.player
+miaBody.className = "JetpackMarine"
+miaBody.pres, miaBody.score, miaBody.kills, miaBody.skill = 40, 7, 2, 1500
+Chat(mia, "!afkq")
+check(SSM.SavedPlayers_IsHeld(31) and miaBody.name == "[AFK] Mia" and miaBody.client.virtual and miaBody.team == 1,
+    "the body stays on its team as [AFK] Mia, held by a placeholder")
+check(miaBody.pres == 40 and miaBody.className == "JetpackMarine", "gear and resources stay with the body")
+check(mia.player ~= miaBody and mia.player.team == kTeamReadyRoom and mia.player.name == "Mia" and not mia.spectator,
+    "Mia is in the ready room under her own name")
+check(mia.player.score == 7 and mia.player.kills == 2 and mia.player.skill == 1500, "her stats go with her")
+check(Gamerules.clientpres[31] == nil or (Gamerules.clientpres[31][1] or 0) == 0, "no resources saved for her twice")
+check(RowsFor(mia.player) == 1 and RowsFor(miaBody) == 1 and StaleRows() == 0, "one scoreboard entry each")
+check(SaidToAll("Mia went AFK. Join the Marines to take their place."), "everyone is told where to join")
+check(ToldLast(mia) == "You are AFK. Your body stays in the game for someone to take over. Type !afkq again to get back in.",
+    "Mia is told how to come back")
+check(Logged("Mia went AFK (JetpackMarine, Marines)"), "logged")
+check(SSM.SavedPlayers_OldestHeld(1).name == "[AFK] Mia", "the SUD Queue names it as shown")
+
+-- Back with !afkq, past the lock.
+Locked = true
+Chat(mia, "!afkq")
+check(mia.player == miaBody and miaBody.name == "Mia" and not SSM.SavedPlayers_IsHeld(31), "!afkq again: back in her body")
+check(miaBody.score == 7 and miaBody.pres == 40, "same stats and resources")
+check(RowsFor(miaBody) == 1 and StaleRows() == 0 and TeamCount(1) == 2, "one entry, no extra player on the team")
+check(SaidToAll("Mia is back in the game."), "everyone is told")
+Locked = false
+
+-- Back by joining the team: her own body, not the one held longer.
+Disconnect(eva)
+check(SSM.SavedPlayers_IsHeld(33), "Eva's body held first")
+Chat(mia, "!afkq")
+Join(mia, 1)
+check(mia.player == miaBody and SSM.SavedPlayers_IsHeld(33) and not SSM.SavedPlayers_IsHeld(31),
+    "joining her team through the door: her own body, Eva's still held")
+check(SaidToAll("Mia is back in the game."), "told as back, not as a takeover")
+eva = Connect(33, "Eva")
+
+-- Someone else takes it over; then Mia is told it is gone.
+Chat(mia, "!afkq")
+local ben = Connect(35, "Ben")
+MaxPlayers = 8
+Join(ben, 1)
+check(ben.player == miaBody and miaBody.name == "Ben" and not SSM.SavedPlayers_IsHeld(31), "a joiner takes the AFK body over")
+check(SaidToAll("Ben took Mia's place."), "said as a takeover")
+Chat(mia, "!afkq")
+check(ToldLast(mia) == "Your body was taken over or is gone. Join a team as usual." and mia.player.team == kTeamReadyRoom,
+    "Mia's !afkq then says it is gone")
+
+-- sud_swap finds it by the name shown.
+local tomBody = tom.player
+Chat(tom, "!afkq")
+check(Swap(nil, "[AFK] Tom", "Mia") == "Done." and mia.player == tomBody and tomBody.name == "Mia",
+    "sud_swap finds [AFK] Tom by the name shown")
+
+-- Refusals.
+Chat(kai, "!afkq") -- Kai goes AFK
+Chat(kai, "!afkq") -- and back
+local kaiBody = kai.player
+kaiBody.commander = true
+Chat(kai, "!afkq")
+check(kai.player == kaiBody and not SSM.SavedPlayers_IsHeld(34) and ToldLast(kai) == "Leave the command chair or hive first, then type !afkq.",
+    "a commander is refused")
+kaiBody.commander = false
+
+local watcher2 = Connect(36, "Watch")
+Chat(watcher2, "!afkq")
+check(ToldLast(watcher2) == "Only players on Marines or Aliens can go AFK.", "a spectator who never went AFK is refused")
+
+-- Dead: just the ready room.
+kaiBody.alive = false
+kaiBody.pres = 25
+Chat(kai, "!afkq")
+check(kai.player.team == kTeamReadyRoom and not SSM.SavedPlayers_IsHeld(34), "dead: moved to the ready room, nothing held")
+check(ToldLast(kai) == "You were dead, so you are just in the ready room. The game keeps your resources for when you rejoin your team.",
+    "and told so")
+Chat(kai, "!afkq")
+check(ToldLast(kai) == "Only players on Marines or Aliens can go AFK.", "nothing to go back to")
+
+-- Played on the other team while the AFK body is held: not kept twice.
+Join(kai, 2)
+local evaBody = eva.player
+Chat(eva, "!afkq")
+Join(eva, 2)
+check(eva.player.team == 2 and SSM.SavedPlayers_IsHeld(33), "Eva plays on the other team, her body still held")
+Chat(eva, "!afkq")
+check(ToldLast(eva) == "A body of yours is already held on the other team. Only one at a time.", "!afkq there is refused")
+Disconnect(eva)
+check(Logged("not kept Eva (a body of theirs is already held, Aliens)") and evaBody.name == "[AFK] Eva",
+    "her disconnect is not kept; the first body stays")
+
+-- Disconnecting while AFK, then reconnecting: straight back in.
+eva = Connect(33, "Eva")
+check(eva.player == evaBody and evaBody.name == "Eva", "reconnecting after AFK: back in the body")
+
+-- Spanish, the round reset, and the switch.
+SSM.SetLanguage(eva, "es")
+Chat(eva, "!afkq")
+check(ToldLast(eva) == "Estado: AFK. El cuerpo queda en la partida para que otro tome el lugar. Escribir !afkq de nuevo para volver.", "Spanish")
+Gamerules:ResetGame()
+check(not SSM.SavedPlayers_IsHeld(33) and Body("[AFK] Eva") == nil, "a round reset removes AFK bodies")
+Chat(eva, "!afkq")
+check(ToldLast(eva) == "Estado: AFK. El cuerpo queda en la partida para que otro tome el lugar. Escribir !afkq de nuevo para volver."
+    or ToldLast(eva) == "Solo los jugadores de Marines o Aliens pueden ponerse AFK.", "after the reset nothing is remembered as gone")
+
+Files["SSM_SavedPlayers.json"] = { Enabled = true, AfkEnabled = false }
+LoadServer()
+Run(1)
+Gamerules.state = kGameState.Started
+Chat(kai, "!afkq")
+check(ToldLast(kai) == "!afkq is off on this server." and not SSM.SavedPlayers_IsHeld(34), "AfkEnabled false: off")
+local helped = false
+for _, line in ipairs(SSM_GetCommandLines("en")) do if line:find("!afkq", 1, true) then helped = true end end
+check(helped, "!afkq is listed in !help")
 
 -- Switched off.
 Files["SSM_SavedPlayers.json"] = { Enabled = false }
