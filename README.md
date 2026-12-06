@@ -89,8 +89,8 @@ idling in the ready room takes a player slot; starting everyone as a spectator k
 by a dropped player free until a spectator joins a team, which the game only allows while a
 player slot is open.
 
-- Always on, pregame included, except on Thunderdome: there everyone lands in the ready room as
-  usual.
+- Always on, pregame included, except on Thunderdome and, from v1.81a, while the server has a
+  password: there everyone lands in the ready room as usual.
 - Map changes are the exception: players who were on the server when the map ended land in the
   ready room as usual. Who was connected is kept in `SSM_SpectatorOnConnectState.json`.
 - Bots, and anyone the game already put in a spectator slot, are left alone.
@@ -183,6 +183,28 @@ A pause for Thunderdome and passworded games, ported from Dragon's NSL Mod.
 | `PauseOnDisconnect` | `true` | Pause when a team player disconnects |
 
 Whether the server has a password is kept in `SSM_PauseState.json` next to it.
+
+## No AFK kicks in passworded and Thunderdome games
+
+New in v1.81a. While the server has a password, and always on Thunderdome, nobody is warned, moved
+to spectator or the ready room, or kicked for being AFK, paused or not.
+
+- Shine's `afkkick` plugin makes all of those decisions from how long each player has been idle.
+  Once a second SSM resets that time for every player (the plugin's own `ResetAFKTime`, the call
+  the join pool uses for queued players), so none of them is reached, the AFK tag included, and
+  other plugins asking `afkkick` (the shuffle leaving AFK players out) get "not AFK" too.
+- It keeps running while the game is paused. The password is the one the pause sees: `sv_password`,
+  `sh_password` or `!password`, not one from the launch settings.
+- Without `afkkick` enabled nothing happens here. The game's own AFK kick is switched off by
+  `afkkick` when it runs.
+
+### Server settings
+
+`SSM_AfkOff.json`, created on first run:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `Enabled` | `true` | `false` leaves AFK handling to Shine as usual, password or not |
 
 ## Disconnected players
 

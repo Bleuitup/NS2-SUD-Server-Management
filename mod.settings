@@ -39,7 +39,7 @@ The scope of this mod is bound to simplify admin workload and ease the experienc
 [h1]Spectator on connect[/h1]
 [list]
 [*]Everyone joins as a spectator, so nobody takes a player slot by waiting in the ready room. Join a team when a slot is free
-[*]Not after a map change, and not on Thunderdome games
+[*]Not after a map change, on Thunderdome games or in passworded games
 [/list]
 
 [h1]Commander match[/h1]
@@ -54,6 +54,7 @@ The scope of this mod is bound to simplify admin workload and ease the experienc
 [*]Thunderdome and passworded games only. Type [b]pause[/b] in chat during a round: 5 second countdown, 4 pauses per team per round
 [*]Someone on each team types [b]unpause[/b] to resume. It resumes by itself after 5 minutes
 [*]A player disconnecting pauses the game
+[*]Nobody is warned, moved or kicked for being AFK in these games, paused or not
 [/list]
 
 [h1]Disconnected players[/h1]

@@ -10,6 +10,8 @@
 -- Rules (the author's picks, 2026-11-16):
 --   * Always, pregame included, except on Thunderdome (author, 2026-11-21): Thunderdome games
 --     are set up by their lobby, so everyone lands in the ready room as usual there.
+--   * Not while the server has a password (v1.81a, author 2026-12-06): a passworded game is a
+--     scrim or match, so everyone lands in the ready room as usual there too.
 --   * Not on map changes: every client reconnects then, and the players who were already on the
 --     server land in the ready room as usual. Who was connected is saved every few seconds and
 --     read back after the map loads, the same way the round counter survives map changes.
@@ -107,6 +109,10 @@ end
 
 local function ShouldMove(client, player)
     if GetIsThunderdome() then
+        return false
+    end
+    -- A passworded game is a scrim or match: players join in the ready room (v1.81a, author 2026-12-06).
+    if SSM.HasPassword and SSM.HasPassword() then
         return false
     end
 

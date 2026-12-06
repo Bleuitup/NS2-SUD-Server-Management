@@ -233,5 +233,18 @@ check(#Notified == 0, "and gets no spectator line")
 Shared.GetThunderdomeEnabled = function() return false end
 check(Connect(NewClient(302)).team == kSpectatorIndex, "off Thunderdome again: moved as usual")
 
+-- A password (v1.81a): nobody is moved either.
+Run(6)
+local password = true
+SSM.HasPassword = function() return password end
+Joins, Notified = {}, {}
+check(Connect(NewClient(303)).team == kTeamReadyRoom and #Joins == 0, "with a password a newcomer lands in the ready room")
+Run(6)
+check(#Notified == 0, "and gets no spectator line")
+password = false
+check(Connect(NewClient(304)).team == kSpectatorIndex, "password removed: moved as usual")
+SSM.HasPassword = nil
+check(Connect(NewClient(305)).team == kSpectatorIndex, "without the pause file loaded: moved as usual")
+
 print(string.format("%d passed, %d failed", passes, failures))
 os.exit(failures == 0 and 0 or 1)
