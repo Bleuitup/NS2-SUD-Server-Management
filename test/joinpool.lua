@@ -1312,7 +1312,7 @@ check(Logged("Before is ready for the gap with F4") == 1 and Logged("Typer is re
 check(Logged("During is ready for the gap (joined the pool after the teams went uneven)") == 1, "log: ready by joining")
 Shared.Message = oldMessage
 
--- v1.8a: ready players passed over are told who was picked, once; the pick hears every 30 s that
+-- v1.81: ready players passed over are told who was picked, once; the pick hears every 30 s that
 -- it still waits for an admin.
 Short(8)
 far = NewPlayer("Far", kSpectatorIndex, 1800); near = NewPlayer("Near", kSpectatorIndex, 1000)
@@ -1333,7 +1333,7 @@ check(Shown().name == "Near" and Has(later, "Near is a closer elo match for Mari
 local unready = NewPlayer("Unready", kSpectatorIndex, 2000)
 check(not Has(unready, "picked instead"), "not queued: not told")
 
--- v1.8a: teams unlocked during an announced search: everyone not queued is told it is paused.
+-- v1.81: teams unlocked during an announced search: everyone not queued is told it is paused.
 Short(8)
 p1 = NewPlayer("P1", kSpectatorIndex, 1000); watcher = NewPlayer("Watcher", kSpectatorIndex, 1000)
 Say(p1, "!joinq"); Run(7.5)
@@ -1351,7 +1351,7 @@ Say(p1, "!joinq"); Run(3)
 LockTeams.TeamLock = false; Run(1)
 check(not Has(m[1], "the search for a player"), "unlock before the announcement: nothing to take back")
 
--- v1.8a: the ready room key does nothing for 3 s after the SUD Queue places someone.
+-- v1.81: the ready room key does nothing for 3 s after the SUD Queue places someone.
 Short(8)
 p1 = NewPlayer("P1", kSpectatorIndex, 1000)
 Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(21); Say(Admin, "!okq")

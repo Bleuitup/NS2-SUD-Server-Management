@@ -259,7 +259,7 @@ During a live 6v6 or 7v7 round, players waiting to get in no longer need an admi
   connected and may be away from the keyboard, hence the repeat. Only while the pool could place
   someone (locked, even 6v6 or 7v7, nobody held).
 - Players see it as the **SUD Queue** in chat (since v1.5) and on the scoreboard, in all three
-  languages; "join pool" is only this document's and the code's name for it. From v1.8a the chat says "the ready room key (default F4)",
+  languages; "join pool" is only this document's and the code's name for it. From v1.81 the chat says "the ready room key (default F4)",
   since players can bind it to another key.
 - When two players in the pool can join, one per team, and keep the difference between the team
   averages within the limit (`MaxDifference`, 95 elo by default; 75 until v1.7b), everyone else sees who they are and the difference now and after, and
@@ -274,7 +274,7 @@ During a live 6v6 or 7v7 round, players waiting to get in no longer need an admi
 - Once both typed `!readyq`, the pair is checked again against the teams as they are then and put
   in. They join like anyone else (respawn queue, no instant spawn). The lock is lifted for those
   two joins and put straight back, without a chat message.
-- **Ready room key grace** (v1.8a): for 3 seconds after the SUD Queue puts someone on a team (a
+- **Ready room key grace** (v1.81): for 3 seconds after the SUD Queue puts someone on a team (a
   pair or a gap fill), their ready room key (F4) does nothing and they are told so once. A habit
   press, or a key still held, no longer throws them off the team they just got. Forced moves (an
   admin's, `!afkq`) still work.
@@ -314,9 +314,9 @@ whether someone crashed or left:
 - **`!okq`** from any one admin (everyone who can use `sud_joinpool`, on either team) lets them in,
   as a normal join with the lock lifted for it. If the pick or the difference changed since it was
   shown, it is shown again and needs another `!okq`. No answer leaves the place open; the line
-  repeats every 30 seconds. From v1.8a the pick is also told every 30 seconds that they are still
+  repeats every 30 seconds. From v1.81 the pick is also told every 30 seconds that they are still
   waiting for an admin.
-- **Passed over** (v1.8a): every ready player who is not the pick is told who was picked instead
+- **Passed over** (v1.81): every ready player who is not the pick is told who was picked instead
   and that they stay in the SUD Queue, once per pick, also when they get ready after the pick was
   shown.
 - A disconnected player's body counts as the missing player. The admins' line says whose body the
@@ -329,7 +329,7 @@ whether someone crashed or left:
 - It stops when the teams are even, the teams are unlocked, the game is paused or the round ends. A
   pair waiting on `!readyq` when the teams go uneven is cancelled; both stay in the pool. The
   round-start wait does not apply. A bot on a team stops it.
-- **Unlocked mid-search** (v1.8a): once everyone was told the server is working on it, unlocking
+- **Unlocked mid-search** (v1.81): once everyone was told the server is working on it, unlocking
   the teams tells everyone not in the SUD Queue that the search is paused until the teams are
   locked again (the SUD Queue gets its own line, as before). Locked again with a team still short,
   the search starts over: announced again, and those queued are asked again.

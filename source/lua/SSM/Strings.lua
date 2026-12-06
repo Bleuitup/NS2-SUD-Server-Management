@@ -550,22 +550,22 @@ en.joinpool_uneven_pick_you = "You are the closest match for %s. Waiting for an 
 es.joinpool_uneven_pick_you = "Es quien mejor encaja en %s. Falta que un admin lo apruebe."
 pt.joinpool_uneven_pick_you = "Você é quem melhor encaixa nos %s. Falta um admin aprovar."
 
--- Repeated every UnevenRepeatSeconds while the admins have not approved (v1.8a).
+-- Repeated every UnevenRepeatSeconds while the admins have not approved (v1.81).
 en.joinpool_uneven_pick_you_still = "You are still the closest match for %s. Waiting for an admin to approve."
 es.joinpool_uneven_pick_you_still = "Sigue siendo quien mejor encaja en %s. Falta que un admin lo apruebe."
 pt.joinpool_uneven_pick_you_still = "Você continua sendo quem melhor encaixa nos %s. Falta um admin aprovar."
 
--- To ready players who are not the pick, once per pick (v1.8a).
+-- To ready players who are not the pick, once per pick (v1.81).
 en.joinpool_uneven_other_pick = "%s is a closer elo match for %s and was picked instead of you. You stay in the SUD Queue."
 es.joinpool_uneven_other_pick = "%s encaja mejor por elo en %s y fue elegido en su lugar. Sigue en la SUD Queue."
 pt.joinpool_uneven_other_pick = "%s encaixa melhor por elo nos %s e foi escolhido no seu lugar. Você continua na SUD Queue."
 
--- To everyone not queued, when the teams are unlocked during an announced search (v1.8a).
+-- To everyone not queued, when the teams are unlocked during an announced search (v1.81).
 en.joinpool_uneven_unlocked = "The teams were unlocked, so the search for a player for %s is paused until they are locked again."
 es.joinpool_uneven_unlocked = "Se desbloquearon los equipos, así que la búsqueda de un jugador para %s queda en pausa hasta que se vuelvan a bloquear."
 pt.joinpool_uneven_unlocked = "Os times foram destravados, então a busca de um jogador para os %s fica pausada até travarem de novo."
 
--- Ready room key pressed within the grace after the SUD Queue placed them (v1.8a).
+-- Ready room key pressed within the grace after the SUD Queue placed them (v1.81).
 en.joinpool_placed_grace = "You were just put on a team, so the ready room key does nothing for %d seconds."
 es.joinpool_placed_grace = "Acaba de entrar a un equipo, así que la tecla de sala de espera no hace nada durante %d segundos."
 pt.joinpool_placed_grace = "Você acabou de entrar em um time, então a tecla da sala de espera não faz nada por %d segundos."

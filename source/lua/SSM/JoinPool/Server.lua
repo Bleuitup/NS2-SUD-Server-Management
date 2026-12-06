@@ -62,7 +62,7 @@
 --     since they joined to fill the gap. Those already queued still have to say so, with !readyq
 --     or F4 (spectator or ready room); F4 never takes anyone out of the pool.
 --     The round-start wait is for pairs only.
---   * v1.8a (author, 2026-12-06, after reading the logs and the joiner's chat): ready players who
+--   * v1.81 (author, 2026-12-06, after reading the logs and the joiner's chat): ready players who
 --     are not the pick are told who was picked instead, once per pick; the pick is told every
 --     UnevenRepeatSeconds that they still wait for an admin; unlocking the teams during an
 --     announced search tells everyone not queued that it is paused; for kPlacedGrace (3) seconds
@@ -458,7 +458,7 @@ local function Flash(client)
     Server.SendNetworkMessage(client, "SSM_JoinPoolAttention", { seconds = Config.ReadySeconds }, true)
 end
 
--- Ready room key grace (v1.8a, author 2026-12-06, after a player placed by !okq pressed F4 two
+-- Ready room key grace (v1.81, author 2026-12-06, after a player placed by !okq pressed F4 two
 -- seconds later and left the team): for kPlacedGrace seconds after the SUD Queue puts someone on a
 -- team, their unforced moves to the ready room are refused (they are told once). Forced moves (an
 -- admin's, !afkq) still work.
@@ -820,7 +820,7 @@ local function TellPick(best, marines, aliens, short, admins)
     end
 end
 
--- Every ready player who is not the pick is told who was picked instead, once per pick (v1.8a,
+-- Every ready player who is not the pick is told who was picked instead, once per pick (v1.81,
 -- author 2026-12-06: they were told nothing). This includes whoever was the pick until now.
 local function TellPassedOver(best, short)
     Uneven.passed = Uneven.passed or {}
@@ -837,7 +837,7 @@ local function TellPassedOver(best, short)
 end
 
 -- Puts a pick to the admins (again every UnevenRepeatSeconds), and tells the player each time
--- (v1.8a: the repeat tells them they are still waiting) and the ready players passed over.
+-- (v1.81: the repeat tells them they are still waiting) and the ready players passed over.
 local function ShowPick(best, marines, aliens, short, admins, now)
     local old = Uneven.shown
     Uneven.shown = best
@@ -983,7 +983,7 @@ end
 local function EvaluateUneven(now)
     local state, marines, aliens, short = ReadSides()
     if state == "off" or state == "even" then
-        -- Unlocked while the search was announced: everyone is told it is paused (v1.8a). The
+        -- Unlocked while the search was announced: everyone is told it is paused (v1.81). The
         -- queue itself hears it from WatchLock (joinpool_unlocked), so it is left out here.
         if state == "off" and Uneven and Uneven.announced and LockState() == "open" then
             local inPool = {}
@@ -1321,7 +1321,7 @@ end
 
 local oldJoinTeam
 oldJoinTeam = Class_ReplaceMethod("NS2Gamerules", "JoinTeam", function(self, player, newTeamNumber, force, ...)
-    -- Just placed by the SUD Queue: the ready room key does nothing for a moment (v1.8a).
+    -- Just placed by the SUD Queue: the ready room key does nothing for a moment (v1.81).
     if newTeamNumber == kTeamReadyRoom and not force and player then
         local owner = Server.GetOwner(player)
         local placed = owner and placedAt[owner]
