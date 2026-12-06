@@ -322,8 +322,17 @@ for _, p in ipairs(Players) do p.commander = false end
 Bleu.team = kTeam1Index
 local Ana, Juan = Players[4], Players[5]
 
+-- The console (v1.81): what each client got there.
+Printed = {}
+function ServerAdminPrint(client, text) Printed[#Printed + 1] = { target = client, text = text } end
+local function PrintedTexts()
+    local list = {}
+    for _, p in ipairs(Printed) do list[#list + 1] = p.text end
+    return list
+end
+
 local function Say(player, text)
-    Sent = {}
+    Sent, Printed = {}, {}
     return sayHook(player.client, { message = text })
 end
 
@@ -337,7 +346,7 @@ end
 -- From spectator: both chairs. Ana: marine 2320, alien 2080.
 check(Say(Ana, "!mycomm") == "", "the typed command is not shown in chat")
 t = Texts()
-check(#t == 12, "spectator: two headers and 5 rows each (got " .. #t .. ")")
+check(#t == 13 and t[13] == "The full list, with everyone who has commanded, is in your console.", "spectator: two headers and 5 rows each, then the console line (got " .. #t .. ")")
 check(t[1] == "If you command Marines, closest alien commanders:", "marine header: " .. tostring(t[1]))
 check(t[2] == "1. Leo  +180" and t[3] == "2. Pepe  -210" and t[4] == "3. Juan  -220" and t[5] == "4. LZZ  -255"
     and t[6] == "5. Bleu  -420", "marine rows, got:\n" .. table.concat(t, "\n", 2, 6))
@@ -345,21 +354,29 @@ check(t[7] == "If you command Aliens, closest marine commanders:", "alien header
 check(t[8] == "1. Bleu  +20" and t[9] == "2. Pepe  +110" and t[10] == "3. LZZ  -145" and t[11] == "4. Leo  +420"
     and t[12] == "5. Max  -580", "alien rows, got:\n" .. table.concat(t, "\n", 8, 12))
 check(SentTo(Ana), "only the caller sees it")
+local p = PrintedTexts()
+check(#p == 14 and p[1] == "If you command Marines, closest alien commanders:" and p[2] == "  1. Leo  +180"
+    and p[7] == "  6. Max  -820" and p[8] == "If you command Aliens, closest marine commanders:" and p[14] == "  6. Juan  -780",
+    "console: everyone listed for both chairs, past the 5 in chat:\n" .. table.concat(p, "\n"))
+local onlyAna = true
+for _, line in ipairs(Printed) do if line.target ~= Ana.client then onlyAna = false end end
+check(onlyAna, "console: only the caller's")
+check(not table.concat(p, "\n"):find("Newbie") and not table.concat(p, "\n"):find("Bot"), "console: never commanded and bots left out")
 check(Sent[1].prefix == "[NS2 SUD]" and Sent[2].prefix == "" and Sent[7].prefix == "[NS2 SUD]", "tag on the headers only")
 
 -- From the ready room: both chairs too. With / as well.
 Say(Juan, "/mycomm")
-check(#Sent == 12 and SentTo(Juan), "ready room with /: both chairs")
+check(#Sent == 13 and SentTo(Juan), "ready room with /: both chairs")
 
 -- On a team: that team's chair only, the same rows the chair would post. Works mid-round.
 State = kGameState.Started
 Say(Bleu, "!MyComm")
 t = Texts()
-check(#t == 6 and t[1] == "If you command Marines, closest alien commanders:" and t[2] == "1. Juan  +0"
+check(#t == 7 and t[1] == "If you command Marines, closest alien commanders:" and t[2] == "1. Juan  +0"
     and t[3] == "2. Pepe  +10" and t[6] == "5. Leo  +400", "marine player, mid-round:\n" .. table.concat(t, "\n"))
 local Pepe2 = Players[2]
 Say(Pepe2, "!mycomm")
-check(#Sent == 6 and Sent[1].text == "If you command Aliens, closest marine commanders:", "alien player: alien chair only")
+check(#Sent == 7 and Sent[1].text == "If you command Aliens, closest marine commanders:", "alien player: alien chair only")
 
 -- Never commanded.
 local Newbie2 = Players[8]
@@ -381,13 +398,17 @@ check(#Sent == 1 and Sent[1].text == "Nobody is in a command chair.", "no comman
 Bleu.commander = true
 Say(Ana, "!comm")
 t = Texts()
-check(#t == 6 and t[1] == "Bleu is Marine commander. Closest alien commanders:" and t[2] == "1. Juan  +0"
+check(#t == 7 and t[1] == "Bleu is Marine commander. Closest alien commanders:" and t[2] == "1. Juan  +0"
     and t[4] == "3. Ana  -20", "one commander:\n" .. table.concat(t, "\n"))
 check(SentTo(Ana), "!comm: only the caller sees it")
 
 -- The commander can ask too.
 Say(Bleu, "!comm")
-check(#Sent == 6 and Sent[1].text:find("^Bleu is Marine") ~= nil, "the commander asking for their own list")
+check(#Sent == 7 and Sent[1].text:find("^Bleu is Marine") ~= nil, "the commander asking for their own list")
+
+p = PrintedTexts()
+check(p[1] == "Bleu is Marine commander. Closest alien commanders:" and #p == 7, "!comm: the full list in the console too")
+check(Sent[7].text == "The full list, with everyone who has commanded, is in your console.", "!comm: told it is in the console")
 
 -- Both chairs taken: no list.
 Pepe2.commander = true
@@ -397,7 +418,7 @@ check(#Sent == 1 and Sent[1].text == "Both command chairs are taken, so there is
 -- Alien chair only.
 Bleu.commander = false
 Say(Ana, "!comm")
-check(#Sent == 6 and Sent[1].text == "Pepe is Alien commander. Closest marine commanders:" and Sent[2].text == "1. Bleu  -10",
+check(#Sent == 7 and Sent[1].text == "Pepe is Alien commander. Closest marine commanders:" and Sent[2].text == "1. Bleu  -10",
     "alien commander: " .. tostring(Sent[1] and Sent[1].text))
 Pepe2.commander = false
 
@@ -423,9 +444,10 @@ SSM.SetLanguage(Ana.client, "en")
 -- Ignored players still get their own list, and are left off everyone else's.
 LoadWith({ IgnoredPlayers = { 1003 }, EnabledOnThunderdome = false })
 Say(Ana, "!mycomm")
-check(#Sent == 12, "an ignored player gets their own list")
+check(#Sent == 13, "an ignored player gets their own list")
 Say(Bleu, "!mycomm")
 check(not table.concat(Texts(), "\n"):find("Ana"), "an ignored player is not on anyone else's list")
+check(#Printed > 0 and not table.concat(PrintedTexts(), "\n"):find("Ana"), "an ignored player is not on anyone else's console list either")
 
 -- Thunderdome: off unless EnabledOnThunderdome.
 LoadWith({ IgnoredPlayers = {}, EnabledOnThunderdome = false })
@@ -436,7 +458,7 @@ Say(Ana, "!comm")
 check(#Sent == 1 and Sent[1].text == "Commander match is off on Thunderdome games.", "Thunderdome: !comm off")
 LoadWith({ IgnoredPlayers = {}, EnabledOnThunderdome = true })
 Say(Ana, "!mycomm")
-check(#Sent == 12, "Thunderdome with EnabledOnThunderdome: !mycomm works")
+check(#Sent == 13, "Thunderdome with EnabledOnThunderdome: !mycomm works")
 Shared.GetThunderdomeEnabled = nil
 State = kGameState.NotStarted
 

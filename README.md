@@ -133,6 +133,7 @@ game (off on Thunderdome like the rest).
   the ready room you get both, Marine first. `+` means that player is above you.
 - `!comm`: the list again for whoever is in a command chair, only when exactly one chair is
   taken. With both taken, or none, it says so.
+- From v1.81 both also print the full list in the caller's console (everyone who would be listed: not the ignored players, not those who never commanded, not bots), and a chat line says it is there.
 
 ### Server settings
 

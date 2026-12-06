@@ -84,9 +84,9 @@ pt.spectator_joined = "Você entrou como espectador. Entre em um time quando hou
 
 -- Commander Match: !mycomm and !comm. The list posted when someone takes a chair goes to
 -- everyone and stays in English; these answers go to one player.
-en.cmd_mycomm = "The 5 players whose commander skill is closest to yours, for the other team"
-es.cmd_mycomm = "Los 5 jugadores con la habilidad de comandante más cercana a la suya, para el otro equipo"
-pt.cmd_mycomm = "Os 5 jogadores com a habilidade de comandante mais próxima da sua, para o outro time"
+en.cmd_mycomm = "The 5 players whose commander skill is closest to yours, for the other team. Everyone in the console"
+es.cmd_mycomm = "Los 5 jugadores con la habilidad de comandante más cercana a la suya, para el otro equipo. Todos en la consola"
+pt.cmd_mycomm = "Os 5 jogadores com a habilidade de comandante mais próxima da sua, para o outro time. Todos no console"
 
 en.cmd_comm = "The same list for whoever is in the command chair, when only one chair is taken"
 es.cmd_comm = "La misma lista para quien esté en la silla de comandante, cuando hay una sola ocupada"
@@ -107,6 +107,11 @@ pt.comm_seated_marine = "%s é comandante Marine. Comandantes alien mais próxim
 en.comm_seated_alien = "%s is Alien commander. Closest marine commanders:"
 es.comm_seated_alien = "%s es comandante Alien. Comandantes marine más cercanos:"
 pt.comm_seated_alien = "%s é comandante Alien. Comandantes marine mais próximos:"
+
+-- After !mycomm or !comm (v1.81): the full list went to the console.
+en.comm_console = "The full list, with everyone who has commanded, is in your console."
+es.comm_console = "La lista completa, con todos los que han comandado, está en la consola."
+pt.comm_console = "A lista completa, com todos que já comandaram, está no console."
 
 en.comm_no_skill = "You have never commanded, so there is nothing to compare."
 es.comm_no_skill = "Todavía no comandó ninguna partida, así que no hay con qué comparar."

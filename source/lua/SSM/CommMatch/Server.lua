@@ -26,7 +26,8 @@
 --   * Off on Thunderdome by default (author, 2026-11-21): EnabledOnThunderdome (false) in the same
 --     file turns it on there.
 --   * !mycomm and !comm (v1.5, author 2026-11-27) send the same list to one player on request;
---     see the bottom of this file.
+--     see the bottom of this file. From v1.81 (author, 2026-12-06) they also print everyone who
+--     would be listed, with the gap, in that player's console, and say so in chat.
 --
 -- Commander skill per team is the game's own: the Hive gives one commander skill plus an offset,
 -- Marines are skill + offset and Aliens skill - offset (ScoringMixin:GetCommanderTeamSkill).
@@ -122,9 +123,10 @@ local function Round(value)
     return math.floor(value + 0.5)
 end
 
--- The closest players to `subject` commanding `team`, as rows ("1. Pepe  +12"), closest first.
--- Returns "no_skill" when the subject has never commanded, or an empty table when nobody else has.
-local function GetRows(subject, team)
+-- The closest players to `subject` commanding `team`, as rows ("1. Pepe  +12"), closest first:
+-- the first `limit` (kListCount when nil). Returns "no_skill" when the subject has never
+-- commanded, or an empty table when nobody else has.
+local function GetRows(subject, team, limit)
     local otherTeam = team == kTeam1Index and kTeam2Index or kTeam1Index
 
     local own = GetCommanderSkillFor(subject, team)
@@ -150,7 +152,7 @@ local function GetRows(subject, team)
     end)
 
     local rows = {}
-    for i = 1, math.min(kListCount, #list) do
+    for i = 1, math.min(limit or kListCount, #list) do
         local entry = list[i]
         rows[i] = string.format("%d. %s  %+d", i, entry.name, entry.gap)
     end
@@ -278,6 +280,18 @@ local function SendRows(client, header, rows)
     return true
 end
 
+-- The same header and every row, in the client's console (v1.81). True when something was printed.
+local function PrintRows(client, header, rows)
+    if type(rows) ~= "table" or #rows == 0 then
+        return false
+    end
+    SSM.Print(client, header)
+    for _, row in ipairs(rows) do
+        SSM.Print(client, "  " .. row)
+    end
+    return true
+end
+
 local function IsOff(client, language)
     if GetIsThunderdome() and not Settings.EnabledOnThunderdome then
         SSM.Notify(client, SSM.Text(language, "comm_off"))
@@ -307,9 +321,15 @@ SSM.AddChatCommand("mycomm", function(client)
             SSM.Notify(client, SSM.Text(language, "comm_no_skill"))
             return
         end
-        sent = SendRows(client, SSM.Text(language, kHeaderKeys[side].mine), rows) or sent
+        local header = SSM.Text(language, kHeaderKeys[side].mine)
+        if SendRows(client, header, rows) then
+            sent = true
+            PrintRows(client, header, GetRows(player, side, math.huge))
+        end
     end
-    if not sent then
+    if sent then
+        SSM.Notify(client, SSM.Text(language, "comm_console"))
+    else
         SSM.Notify(client, SSM.Text(language, "comm_nobody_listed"))
     end
 end)
@@ -344,8 +364,12 @@ SSM.AddChatCommand("comm", function(client)
         SSM.Notify(client, SSM.Text(language, "comm_seated_no_skill", commander:GetName()))
         return
     end
-    if not SendRows(client, SSM.Text(language, kHeaderKeys[team].seated, commander:GetName()), rows) then
+    local header = SSM.Text(language, kHeaderKeys[team].seated, commander:GetName())
+    if not SendRows(client, header, rows) then
         SSM.Notify(client, SSM.Text(language, "comm_nobody_listed"))
+        return
     end
+    PrintRows(client, header, GetRows(commander, team, math.huge))
+    SSM.Notify(client, SSM.Text(language, "comm_console"))
 end)
 SSM.ListCommand("!comm", "cmd_comm")
