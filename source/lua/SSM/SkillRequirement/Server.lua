@@ -29,6 +29,10 @@
 --     Spanish line first, once, then the skill line; admins on the server get one line per player
 --     per map with how to let them play. Welcome and Spanish line are remembered for 12 hours, so
 --     map changes do not repeat them. Nothing in the messages names a region (author).
+--   * Server log (v1.81, author 2026-12-06: refusals could not be counted from the logs): one
+--     line per player per map when they are first held below the tier or their Hive skill never
+--     loads ("held NAME (steam id): tier T, needs M"), and one when a held player disconnects
+--     (minutes on the server, refused moves). No country is logged.
 
 local kConfigFile = "SSM_SkillRequirement.json"
 local kDefaultConfig = {
@@ -363,6 +367,7 @@ local function Refuse(client)
         return true
     end
     info.quietUntil = now + kRefuseQuietSeconds
+    info.refused = (info.refused or 0) + 1
 
     if status == "loading" then
         Say(client, "skill_loading")
@@ -420,6 +425,16 @@ local function Check(now)
             return
         end
         local info = InfoFor(steamId)
+
+        if not info.heldLogged then
+            info.heldLogged = true
+            local name = player:GetName() or "?"
+            if status == "restricted" then
+                Log(string.format("held %s (%d): tier %d, needs %d", name, steamId, tier or -1, MinTier()))
+            else
+                Log(string.format("held %s (%d): Hive skill never loaded", name, steamId))
+            end
+        end
 
         if status == "restricted" then
             if not info.adminTold then
@@ -501,6 +516,13 @@ Event.Hook("ClientDisconnect", function(client)
     end
     local steamId = SteamIdOf(client)
     if steamId then
+        local info = Info[steamId]
+        if info and info.heldLogged then
+            local player = client:GetControllingPlayer()
+            Log(string.format("held player left: %s (%d), %d min on the server, %d refused moves",
+                player and player:GetName() or "?", steamId, math.floor((Shared.GetTime() - info.firstSeen) / 60),
+                info.refused or 0))
+        end
         Info[steamId] = nil
     end
 end)

@@ -589,6 +589,35 @@ Logged = {}
 Reset({ Enabled = true, MinTier = 3, AllowGroup = "Friends" })
 check(LoggedHas("on: tier 3 and up play, 0 countries exempt, allow group Friends"), "map load line follows the settings")
 
+-- v1.81: the server log says who was held, and how a held player's visit went.
+Reset(kOn)
+Logged = {}
+local fine = NewPlayer("Fine", kSpectatorIndex, 3000)
+low = NewPlayer("Pepe Low", kSpectatorIndex, 500)
+Run(2)
+check(LoggedHas("[NS2 SUD] Skill Requirement: held Pepe Low (" .. low.client.steamId .. "): tier 2, needs 4"), "held line with tier")
+check(not LoggedHas("held Fine"), "players who may play: no line")
+local heldLines = 0
+for _, t in ipairs(Logged) do if t:find("held Pepe Low", 1, true) then heldLines = heldLines + 1 end end
+Run(5)
+local heldAgain = 0
+for _, t in ipairs(Logged) do if t:find("held Pepe Low", 1, true) then heldAgain = heldAgain + 1 end end
+check(heldLines == 1 and heldAgain == 1, "held line once per player")
+TryJoin(low, kTeamReadyRoom); TryJoin(low, kTeamReadyRoom)
+Now = Now + 2; TryJoin(low, kTeam1Index)
+Now = Now + 120
+Hooks.ClientDisconnect(low.client)
+check(LoggedHas("held player left: Pepe Low (" .. low.client.steamId .. "), 2 min on the server, 2 refused moves"), "leaving: minutes and refused moves (one a second)")
+Hooks.ClientDisconnect(fine.client)
+check(not LoggedHas("held player left: Fine"), "players never held: no line when they leave")
+Reset(kOn)
+Logged = {}
+local never = NewPlayer("Never", kSpectatorIndex, -1)
+Run(2)
+check(not LoggedHas("held Never"), "Hive skill still loading: no line yet")
+Now = Now + 61; Run(2)
+check(LoggedHas("held Never (" .. never.client.steamId .. "): Hive skill never loaded"), "Hive skill never loaded: held line")
+
 -- TrustedPlayer moderates too (author, 2026-11-30); the allow group does not.
 Reset(kOn)
 trusted = NewPlayer("Trusted", kTeam1Index, 3000)

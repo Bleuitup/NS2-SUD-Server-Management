@@ -447,6 +447,7 @@ they cannot go to the ready room, join a team or join the join pool. They can st
 - Moves an admin forces (`sh_setteam`, `sud_swap`) and shuffles still work. Restricted players
   found in the ready room, after a map change for example, are moved to spectator so a shuffle
   cannot place them.
+- **Server log** (v1.81): a line the first time a player is held on a map ("held NAME (Steam ID): tier T, needs M", or "Hive skill never loaded"), and one when a held player leaves (minutes on the server, refused moves). No country is logged. Counting these lines gives how many people were held and how many left.
 - Not on Thunderdome games, and not while the server has a password.
 - From v1.6, "admin" for SSM's admin commands means anyone in a Shine user group except the
   allow group, so its members are ordinary players.
