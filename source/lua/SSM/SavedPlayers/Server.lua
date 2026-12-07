@@ -137,7 +137,7 @@ function SSM.SavedPlayers_IsPlaceholder(client)
     return false
 end
 
--- The body a joiner of that team would take over, or nil: { owner, name, class }.
+-- The body a joiner of that team would take over, or nil: { owner, name, class, afk }. afk: left with !afkq (v1.81a).
 function SSM.SavedPlayers_OldestHeld(teamNumber)
     local ownerId = OldestHeldOnTeam(teamNumber)
     local held = ownerId and Held[ownerId]
@@ -145,7 +145,7 @@ function SSM.SavedPlayers_OldestHeld(teamNumber)
     if not body then
         return nil
     end
-    return { owner = ownerId, name = held.tag .. held.name, class = body:GetClassName() }
+    return { owner = ownerId, name = held.tag .. held.name, class = body:GetClassName(), afk = held.tag == kAfkTag }
 end
 
 local function GetHumanClient(player)

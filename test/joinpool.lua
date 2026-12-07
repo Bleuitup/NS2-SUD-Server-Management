@@ -169,6 +169,10 @@ local function Reset(defaults, config)
     if file and file.MaxDifference == nil then
         file.MaxDifference = 75
     end
+    -- Likewise the v1.81a timeout (the pick joining without an !okq): off unless a test sets it.
+    if file and file.UnevenAutoSeconds == nil then
+        file.UnevenAutoSeconds = 0
+    end
     nextId, MaxPlayers, Reserved, Started = 0, 16, 0, true
     LockTeams.TeamLock = true
     Gamerules.failJoinTeam = nil
@@ -813,14 +817,14 @@ end
 local function U() return SSM.JoinPool_GetUneven() end
 local function Shown() return U() and U().shown end
 -- A held body on a team: a virtual client Saved Players knows about.
-local function Hold(player, owner, class)
+local function Hold(player, owner, class, afk)
     player.client.virtual = true
     local held = { player = player, owner = owner, class = class or "Fade" }
     SSM.SavedPlayers_IsPlaceholder = function(client) return client == held.player.client and client.virtual end
     SSM.SavedPlayers_HeldCount = function() return held.player.client.virtual and 1 or 0 end
     SSM.SavedPlayers_OldestHeld = function(team)
         if held.player.client.virtual and held.player.team == team then
-            return { owner = held.owner, name = "[D/C] Juan", class = held.class }
+            return { owner = held.owner, name = afk and "[AFK] Juan" or "[D/C] Juan", class = held.class, afk = afk }
         end
     end
     return held
@@ -1393,6 +1397,96 @@ for _, lang in ipairs({ "es", "pt" }) do
     Say(Admin, "!okq")
     check(Has(m[1], lang == "es" and "con la aprobación de A1" or "com a aprovação de A1"), lang .. ": done line")
 end
+-- v1.81a (author 2026-12-07, after an 8v8 where an !afkq place stayed empty): an early !okq is
+-- kept, the pick joins on their own after 20 s within the limit, the queue is asked for a backup,
+-- and the pick pressing the key again is told it is the pick.
+Reset(true)
+check(Files["SSM_JoinPool.json"].UnevenAutoSeconds == 20, "config: UnevenAutoSeconds 20 by default")
+local kAuto = { UnevenAutoSeconds = 20, MaxDifference = 95 }
+
+Short(8, { config = kAuto })
+p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(21)
+check(Shown() and Shown().name == "P1", "timeout: picked")
+Run(15)
+check(#Joins == 0, "timeout: nobody joins before 20 s")
+Run(6)
+check(p1.team == kTeam1Index and Has(m[1], "P1 joined Marines from the SUD Queue. Elo difference now: 0."), "timeout: no !okq in 20 s, the pick joins")
+
+Short(8, { config = kAuto })
+p1 = NewPlayer("Strong", kSpectatorIndex, 5000)
+Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(21); Run(40)
+check(#Joins == 0, "timeout: a gap past 95 still waits for an admin")
+Say(Admin, "!okq")
+check(p1.team == kTeam1Index, "and !okq still lets them in")
+
+Short(8, { config = kAuto }); m[8].team = kTeam1Index; Hold(m[8], 9000, "Skulk"); Run(30)
+p1 = NewPlayer("Ktre", kSpectatorIndex, 1000)
+PressF4(p1, false); Run(21)
+check(Shown() and Shown().body, "timeout, [D/C] body: picked")
+MaxPlayers = 16; Run(40)
+check(#Joins == 0, "timeout: never into a [D/C] body")
+NoHold()
+
+Short(8, { config = kAuto }); m[8].team = kTeam1Index; Hold(m[8], 9000, "Skulk", true); Run(30)
+p1 = NewPlayer("Ktre", kSpectatorIndex, 1000)
+PressF4(p1, false); Run(21)
+check(Shown() and Shown().body and Has(Admin, "They would take over [AFK] Juan (Skulk)."), "timeout, [AFK] body: picked")
+MaxPlayers = 16; Run(21)
+check(p1.team == kTeam1Index, "timeout: into an [AFK] body")
+NoHold()
+
+Short(8, { config = { UnevenAutoSeconds = 0 } })
+p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(21); Run(60)
+check(#Joins == 0, "UnevenAutoSeconds 0: always waits for !okq")
+
+-- Early !okq.
+Short(8)
+p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+Say(p1, "!joinq"); Run(7.5)
+Say(Admin, "!okq")
+check(Has(Admin, "Noted: the next player picked for Marines joins without another !okq.") and #Joins == 0, "early !okq: noted, nobody joins yet")
+check(not Has(Admin, "no join waiting for approval"), "early !okq: not thrown away")
+Say(p1, "!readyq"); Run(21)
+check(p1.team == kTeam1Index and Has(m[1], "P1 joined Marines from the SUD Queue, approved by A1."), "early !okq: the pick joins, approved by the admin")
+
+Short(8)
+Run(2); Say(Admin, "!okq")
+check(Has(Admin, "Noted"), "early !okq inside the first 5 s: noted")
+m[8].team = kTeam1Index; Run(1.5); m[8].team = kSpectatorIndex; Run(7.5)
+p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+Say(p1, "!joinq"); Run(21)
+check(Shown() and Shown().name == "P1" and #Joins == 0, "teams even in between: the early !okq is forgotten")
+
+Reset(); m, a = Teams(6); ShineUsers[a[1].client] = { Group = "Mod" }; Run(8)
+Say(a[1], "!okq")
+check(Has(a[1], "no join waiting for approval"), "even teams: !okq still has nothing to approve")
+ShineUsers = {}
+
+-- Backup.
+Short(8)
+near = NewPlayer("Near", kSpectatorIndex, 1000); far = NewPlayer("Far", kSpectatorIndex, 1800)
+Say(near, "!joinq"); Say(far, "!joinq"); Run(7.5); Say(near, "!readyq"); Run(21)
+local kBackup = "Near is the pick for Marines. Type !readyq or press the ready room key (default F4) to be the backup if they can't join."
+check(Shown().name == "Near" and Count(far, kBackup) == 1, "backup: the not-ready queue is asked with the pick")
+check(not Has(near, "to be the backup"), "backup: not the pick")
+Say(near, "!readyq")
+check(Count(near, "You are still the closest match for Marines. Waiting for an admin to approve.") == 1
+    and Count(near, "You are ready") == 1, "the pick readying again: told they are the pick")
+Run(30)
+check(Count(far, kBackup) == 2, "backup: asked again with the repeat")
+Say(far, "!readyq")
+check(U().ready[far.client.steamId] and Count(far, "You are ready") == 1, "backup: ready")
+Run(30)
+check(Count(far, kBackup) == 2, "backup: a ready backup is not asked again")
+Say(near, "!exitq"); Run(1.5)
+check(Shown() and Shown().name == "Far", "backup: the pick leaves, the backup is the pick")
+Short(8, { config = { F4JoinsQueue = false } })
+near = NewPlayer("Near", kSpectatorIndex, 1000); far = NewPlayer("Far", kSpectatorIndex, 1800)
+Say(near, "!joinq"); Say(far, "!joinq"); Run(7.5); Say(near, "!readyq"); Run(21)
+check(Has(far, "Near is the pick for Marines. Type !readyq to be the backup"), "backup: F4JoinsQueue false names only !readyq")
+
 ShineUsers = {}
 
 -- Every new text exists in all three languages with the same placeholders.

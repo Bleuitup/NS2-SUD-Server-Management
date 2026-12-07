@@ -68,6 +68,11 @@
 --     announced search tells everyone not queued that it is paused; for kPlacedGrace (3) seconds
 --     after the queue places someone, their unforced moves to the ready room are refused; player
 --     texts say "the ready room key (default F4)", since the key can be rebound.
+--   * v1.81a (author, 2026-12-07, after an !afkq place on the 8v8 stayed open with admins busy):
+--     an !okq typed before there is a pick is kept for the next pick; with no !okq
+--     UnevenAutoSeconds (20) after the pick was shown, they join on their own if the gap after is
+--     within MaxDifference and they take over no [D/C] body; each showing of the pick asks the
+--     unready queue for a backup; the pick readying again is told they are the pick.
 
 local kConfigFile = "SSM_JoinPool.json"
 local kDefaultConfig = {
@@ -91,7 +96,10 @@ local kDefaultConfig = {
     UnevenFill = true,
     UnevenDelaySeconds = 5,
     UnevenReadySeconds = 20,
-    UnevenRepeatSeconds = 30
+    UnevenRepeatSeconds = 30,
+    -- v1.81a: with admins online and no !okq, the pick joins on their own after this many seconds,
+    -- if the gap after is within MaxDifference and they take over no [D/C] body (0: never).
+    UnevenAutoSeconds = 20
 }
 -- How often the pool is looked at, and how often the queued list is re-sent to every client
 -- (so players who connect later get it too).
@@ -141,6 +149,7 @@ local roundStartedAt = nil   -- Shared.GetTime() when the current round went liv
 local nextHintAt = nil       -- when the spectator hint is next due this round
 local Uneven = nil           -- the fill of a short team in progress: short, ready, asked, shown...
 local unevenSince, unevenShort, unknownSince = nil, nil, nil
+local earlyOk = nil         -- v1.81a: an admin's !okq before there was a pick: { name, short }
 
 -- Still inside the round-start wait (OfferDelaySeconds): seconds left, or nil.
 local function OfferWaitLeft()
@@ -665,6 +674,7 @@ local function ClearPool(notifyKey)
     end
     Pool = {}
     Uneven, unevenSince, unknownSince = nil, nil, nil
+    earlyOk = nil
     ClearProposal()
     poolChanged = true
 end
@@ -836,6 +846,25 @@ local function TellPassedOver(best, short)
     end
 end
 
+-- Everyone queued who is not ready is asked to ready as the backup, with each showing of the pick
+-- (v1.81a, author 2026-12-07: "so that we have a player ready as backup behind the primary
+-- candidate"). Before, they were asked once when the fill started and never again while there
+-- was a pick. A ready backup closer in elo becomes the pick; otherwise they are next if the pick
+-- leaves the queue or the server.
+local function AskBackup(best, short)
+    local key = Config.F4JoinsQueue == true and "joinpool_uneven_backup" or "joinpool_uneven_backup_no_f4"
+    for _, entry in ipairs(Pool) do
+        local id = entry.steamId
+        if not Uneven.ready[id] and id ~= best.steamId then
+            local client = FindClient(id)
+            if client then
+                Uneven.asked[id] = true
+                Say(client, key, best.name, TeamName(SSM.LanguageOf(client), short))
+            end
+        end
+    end
+end
+
 -- Puts a pick to the admins (again every UnevenRepeatSeconds), and tells the player each time
 -- (v1.81: the repeat tells them they are still waiting) and the ready players passed over.
 local function ShowPick(best, marines, aliens, short, admins, now)
@@ -845,17 +874,20 @@ local function ShowPick(best, marines, aliens, short, admins, now)
     TellPick(best, marines, aliens, short, admins)
     local team = TeamName(SSM.LanguageOf(best.client), short)
     if not old or old.steamId ~= best.steamId then
+        Uneven.pickedAt = now
         Say(best.client, "joinpool_uneven_pick_you", team)
     else
         Say(best.client, "joinpool_uneven_pick_you_still", team)
     end
     TellPassedOver(best, short)
+    AskBackup(best, short)
     Log(string.format("uneven %dv%d: %s is the pick for %s, gap after %.0f%s", marines.size, aliens.size, best.name,
         TeamName("en", short), best.after, best.body and (", takes over " .. best.body.name) or ""))
 end
 
--- The pick joins, with Lockteams lifted for that join only. `admin`: who approved, or nil.
-local function PlacePick(best, short, admin)
+-- The pick joins, with Lockteams lifted for that join only. `adminName`: who approved, or nil;
+-- `how`: what the log says instead of the default ("approved by ..." / "no admin online").
+local function PlacePick(best, short, adminName, how)
     local joined = WithTeamsUnlocked(function()
         return (GetGamerules():JoinTeam(best.player, short))
     end)
@@ -868,8 +900,6 @@ local function PlacePick(best, short, admin)
     end
     RemoveFromPool(best.steamId)
     MarkPlaced(best.client)
-    local adminPlayer = admin and admin:GetControllingPlayer()
-    local adminName = adminPlayer and adminPlayer:GetName()
     SayToEveryone(nil, adminName and "joinpool_uneven_done_admin" or "joinpool_uneven_done", function(language)
         if adminName then
             return best.name, TeamName(language, short), adminName, FormatGap(language, best.after)
@@ -877,9 +907,20 @@ local function PlacePick(best, short, admin)
         return best.name, TeamName(language, short), FormatGap(language, best.after)
     end)
     Log(string.format("placed %s (%s), gap %.0f, %s%s", best.name, TeamName("en", short), best.after,
-        adminName and ("approved by " .. adminName) or "no admin online",
+        how or (adminName and ("approved by " .. adminName)) or "no admin online",
         best.body and (", into " .. best.body.name .. "'s body") or ""))
     return true
+end
+
+-- No admin answered (v1.81a, author 2026-12-07, after an 8v8 where an !afkq place stayed empty for
+-- 43 s with admins online but fighting): the pick joins on their own UnevenAutoSeconds after they
+-- were first shown, but only if the gap after is within MaxDifference, and never into a [D/C]
+-- body, whose owner may come back. An [AFK] body was left by its owner for someone to take.
+local function AutoJoins(best, now)
+    local seconds = tonumber(Config.UnevenAutoSeconds) or 0
+    return seconds > 0 and Uneven.pickedAt ~= nil and now - Uneven.pickedAt >= seconds
+        and math.abs(best.after) <= Config.MaxDifference
+        and (best.body == nil or best.body.afk == true)
 end
 
 -- Joined the pool after the teams were seen uneven (v1.63): they joined to fill the gap.
@@ -943,6 +984,7 @@ end
 local function StopUneven(tellQueue)
     local old = Uneven
     Uneven, unevenSince, unknownSince = nil, nil, nil
+    earlyOk = nil
     if not old then
         return
     end
@@ -1062,12 +1104,19 @@ local function EvaluateUneven(now)
     end
     Uneven.toldAdmins = nil
 
-    if #admins == 0 then
+    if earlyOk and earlyOk.short == short then
+        -- An admin's !okq typed before there was a pick (v1.81a): this is the pick it approved.
+        if PlacePick(best, short, earlyOk.name, "approved by " .. earlyOk.name .. " before the pick (early !okq)") then
+            earlyOk = nil
+        end
+    elseif #admins == 0 then
         PlacePick(best, short, nil)
     elseif not Uneven.shown or Uneven.shown.steamId ~= best.steamId
         or (Uneven.shown.body and Uneven.shown.body.owner) ~= (best.body and best.body.owner)
         or now >= Uneven.nextRepeat then
         ShowPick(best, marines, aliens, short, admins, now)
+    elseif AutoJoins(best, now) then
+        PlacePick(best, short, nil, string.format("no admin answered in %d s", Config.UnevenAutoSeconds))
     else
         -- Someone who got ready after the pick was shown hears about it now.
         TellPassedOver(Uneven.shown, short)
@@ -1090,8 +1139,23 @@ local function ReadyForUneven(client, steamId, how)
         Log(NameOf(client) .. " is ready for the gap with " .. how)
     end
     Uneven.ready[steamId] = true
-    Say(client, "joinpool_uneven_ready_ok")
+    if Uneven.shown and Uneven.shown.steamId == steamId then
+        -- The pick pressing the key again (v1.81a: "You are ready" read as "F4 does nothing").
+        Say(client, "joinpool_uneven_pick_you_still", TeamName(SSM.LanguageOf(client), Uneven.short))
+    else
+        Say(client, "joinpool_uneven_ready_ok")
+    end
     return true
+end
+
+-- An admin's !okq while a team is short but nobody is picked yet (v1.81a, author 2026-12-07: an
+-- !okq typed 11 s into the search was thrown away): kept, and it approves the next pick, whoever
+-- it is. Forgotten when the teams are even again or the fill stops (StopUneven).
+local function ApproveEarly(client, short)
+    local name = NameOf(client)
+    earlyOk = { name = name, short = short }
+    Say(client, "joinpool_ok_early", TeamName(SSM.LanguageOf(client), short))
+    Log(string.format("%s typed !okq before a pick for %s: the next pick joins without another", name, TeamName("en", short)))
 end
 
 -- !okq: an admin approves the pick they were shown. Anything that changed since is shown again.
@@ -1103,17 +1167,21 @@ local function Approve(client)
     Prune()
     local state, marines, aliens, short = ReadSides()
     if not (Uneven and Uneven.shown and state == "uneven" and short == Uneven.short) then
-        Say(client, "joinpool_ok_none")
+        if state == "uneven" and unevenSince and unevenShort == short then
+            ApproveEarly(client, short)
+        else
+            Say(client, "joinpool_ok_none")
+        end
         return
     end
     local best = FindBestSingle(marines, aliens, short)
     if not best then
         Uneven.shown = nil
-        Say(client, "joinpool_ok_none")
+        ApproveEarly(client, short)
     elseif not SamePick(Uneven.shown, best) then
         Say(client, "joinpool_ok_changed")
         ShowPick(best, marines, aliens, short, AdminsOnline(), Shared.GetTime())
-    elseif not PlacePick(best, short, client) then
+    elseif not PlacePick(best, short, NameOf(client)) then
         Say(client, "joinpool_ok_failed", best.name)
     end
 end

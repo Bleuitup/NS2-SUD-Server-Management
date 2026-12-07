@@ -527,6 +527,14 @@ en.joinpool_uneven_ready_no_f4 = "%s need a player. Type !readyq within %d secon
 es.joinpool_uneven_ready_no_f4 = "Falta un jugador en %s. Para entrar, escribir !readyq en los próximos %d segundos."
 pt.joinpool_uneven_ready_no_f4 = "Falta um jogador nos %s. Para entrar, digite !readyq nos próximos %d segundos."
 
+en.joinpool_uneven_backup = "%s is the pick for %s. Type !readyq or press the ready room key (default F4) to be the backup if they can't join."
+es.joinpool_uneven_backup = "%s es quien entra en %s. Para quedar de reserva por si no puede entrar, escribir !readyq o presionar la tecla de sala de espera (F4 por defecto)."
+pt.joinpool_uneven_backup = "%s é quem entra nos %s. Para ficar de reserva caso não possa entrar, digite !readyq ou aperte a tecla da sala de espera (F4 por padrão)."
+
+en.joinpool_uneven_backup_no_f4 = "%s is the pick for %s. Type !readyq to be the backup if they can't join."
+es.joinpool_uneven_backup_no_f4 = "%s es quien entra en %s. Para quedar de reserva por si no puede entrar, escribir !readyq."
+pt.joinpool_uneven_backup_no_f4 = "%s é quem entra nos %s. Para ficar de reserva caso não possa entrar, digite !readyq."
+
 en.joinpool_uneven_auto_ready = "%s need a player. You joined the SUD Queue to fill that place, so you already count as ready: no need to type !readyq."
 es.joinpool_uneven_auto_ready = "Falta un jugador en %s. Como entró a la SUD Queue para cubrir ese lugar, ya cuenta como listo: no hace falta escribir !readyq."
 pt.joinpool_uneven_auto_ready = "Falta um jogador nos %s. Como você entrou na SUD Queue para preencher essa vaga, já conta como pronto: não precisa digitar !readyq."
@@ -622,6 +630,10 @@ pt.joinpool_ok_none = "Não há nenhuma entrada esperando aprovação."
 en.joinpool_ok_changed = "That changed since it was shown. Here it is again:"
 es.joinpool_ok_changed = "Eso cambió desde que se mostró. Ahora es así:"
 pt.joinpool_ok_changed = "Isso mudou desde que foi mostrado. Agora é assim:"
+
+en.joinpool_ok_early = "Noted: the next player picked for %s joins without another !okq."
+es.joinpool_ok_early = "Anotado: el próximo jugador elegido para %s entra sin otro !okq."
+pt.joinpool_ok_early = "Anotado: o próximo jogador escolhido para os %s entra sem outro !okq."
 
 en.joinpool_ok_failed = "The server could not put %s on the team."
 es.joinpool_ok_failed = "El servidor no pudo poner a %s en el equipo."

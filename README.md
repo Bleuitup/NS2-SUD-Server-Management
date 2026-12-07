@@ -339,6 +339,17 @@ whether someone crashed or left:
   shown, it is shown again and needs another `!okq`. No answer leaves the place open; the line
   repeats every 30 seconds. From v1.81 the pick is also told every 30 seconds that they are still
   waiting for an admin.
+- **`!okq` before the pick** (v1.81a): an admin's `!okq` while a team is short but nobody is picked
+  yet is kept, and the next pick joins with it, whoever it is. It is forgotten when the teams are
+  even again, the teams are unlocked or the game is paused.
+- **No answer in 20 seconds** (v1.81a): the pick joins on their own, if the difference after
+  joining is within `MaxDifference` (95) and they would not take over a disconnected player's
+  body. Bodies left with `!afkq` can be taken this way. Past the limit, or into a `[D/C]` body,
+  it still waits for an admin.
+- **Backup** (v1.81a): each time the pick is announced (at first and every 30 seconds), everyone
+  in the SUD Queue who is not ready is asked to type `!readyq` or press F4 to be the backup. A
+  ready backup who is a closer match becomes the pick; otherwise they are next if the pick leaves.
+  The pick pressing F4 or typing `!readyq` again is told they are the pick and wait for an admin.
 - **Passed over** (v1.81): every ready player who is not the pick is told who was picked instead
   and that they stay in the SUD Queue, once per pick, also when they get ready after the pick was
   shown.
@@ -376,6 +387,7 @@ whether someone crashed or left:
 | `UnevenDelaySeconds` | `5` | how long teams must be uneven before the pool acts |
 | `UnevenReadySeconds` | `20` | time to type `!readyq` before a player is picked |
 | `UnevenRepeatSeconds` | `30` | how often the admins' line and the calls for players repeat |
+| `UnevenAutoSeconds` | `20` | with no `!okq` in this many seconds, the pick joins on their own if the difference after is within `MaxDifference` and they take over no `[D/C]` body; `0`: always wait for an admin (v1.81a) |
 
 ## All talk
 
