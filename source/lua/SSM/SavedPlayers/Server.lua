@@ -408,6 +408,38 @@ end)
 
 -- Into a held body -----------------------------------------------------------------------------
 
+-- Out of any spectator view (v1.81b, author 2026-12-07): two spectators on the 8v8 who took over
+-- an [AFK] body through the SUD Queue saw the game through another marine, as if they were still
+-- following him. The game's JoinTeam clears the client's followed player, but the old Spectator
+-- can set it again before it is gone, and the takeover then hands the client a different body.
+-- sud_swap has always cleared both (SwapPeople); a takeover now does too, at once and for a second
+-- after, in case it comes back.
+local kViewChecks, kViewCheckSeconds = 10, 0.1
+local function ClearSpectating(client)
+    if client.SetSpectatingPlayer then
+        client:SetSpectatingPlayer(nil)
+    end
+    if client.SetIsSpectator then
+        client:SetIsSpectator(false)
+    end
+end
+
+local function WatchView(body, client, name)
+    local checks = 0
+    body:AddTimedCallback(function(self)
+        checks = checks + 1
+        if Server.GetOwner(self) ~= client then
+            return false
+        end
+        local following = client.GetSpectatingPlayer and client:GetSpectatingPlayer()
+        if following or (client.GetIsSpectator and client:GetIsSpectator()) then
+            ClearSpectating(client)
+            Log(name .. " was still in a spectator view after the takeover; cleared")
+        end
+        return checks < kViewChecks
+    end, kViewCheckSeconds)
+end
+
 -- Puts a connected player into the body held under ownerId. joined: the player already joined
 -- that team (a takeover on join); otherwise they are moved there first, forced, so the team and
 -- the client agree. Returns true on success.
@@ -452,6 +484,7 @@ local function PutIntoBody(client, ownerId, joined)
     body:SetControllerClient(client)
     player:SetControllerClient(held.client)
     player.isCached = true
+    ClearSpectating(client)
 
     Held[ownerId] = nil
     if isOwner then
@@ -466,6 +499,7 @@ local function PutIntoBody(client, ownerId, joined)
     body.name = name
     body.sendTechTreeBase = true
     body:AddTimedCallback(RemoveCachedFlag, 0.1)
+    WatchView(body, client, name)
 
     if isOwner then
         Stash[ownerId] = nil

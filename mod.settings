@@ -70,8 +70,9 @@ The scope of this mod is bound to simplify admin workload and ease the experienc
 [list]
 [*]During a live 6v6 or 7v7 with locked teams, type [b]!joinq[/b] to wait for a place. As a spectator, the ready room key ([b]F4[/b] by default) does the same. Spectators get a reminder
 [*]When two waiting players can join, one per team, keeping the teams' average elo within 95, both are announced and get 30 seconds to type [b]!readyq[/b]. The first pair is picked 30 seconds into the round, so it is not a race. Miss the 30 seconds and you leave the SUD Queue
-[*]When a team is short for 5 seconds, everyone queued gets 20 seconds to type [b]!readyq[/b] or press the ready room key. Joining once a team is short counts as ready. The closest match joins once an admin types [b]!okq[/b] (an earlier !okq counts), after 20 seconds with no answer if the teams stay within 95, or at once with no admin online, unless it means taking over a disconnected player. Everyone else queued is asked to ready up as the backup
+[*]When a team is short for 5 seconds, everyone queued gets 20 seconds to type [b]!readyq[/b] or press the ready room key, and everyone else is asked to join the SUD Queue. Once everyone who could join is queued, the wait ends early. Joining once a team is short counts as ready. The closest match joins once an admin types [b]!okq[/b] (an earlier !okq counts), after 20 seconds with no answer if the teams stay within 95, or at once with no admin online, unless it means taking over a disconnected player. Everyone else queued is asked to ready up as the backup
 [*]For 3 seconds after you are placed, the ready room key does nothing, so a habit press won't take you off the team
+[*]Lines that ask you to do something are green and also show in the middle of your screen. While the SUD Queue is asked to ready, the scoreboard shows who is ready
 [*]Unlocked teams pause the SUD Queue. [b]!exitq[/b] leaves it, [b]!listq[/b] shows who is waiting, and admins can switch it off for the round with [b]sud_joinpool off[/b]. Off on Thunderdome games
 [/list]
 

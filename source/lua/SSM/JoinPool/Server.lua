@@ -224,6 +224,18 @@ local function Say(client, key, ...)
     SSM.Notify(client, SSM.Text(SSM.LanguageOf(client), key, ...))
 end
 
+-- Action requests (v1.81b, author 2026-12-07): the chat line is green (Messages.lua), and the
+-- ones Bleu picked (ready up, the waiting pick, the admins' !okq) also show a short heading in
+-- the middle of the screen (client part). Status lines stay magenta.
+local function SayAction(client, key, ...)
+    SSM.NotifyAction(client, SSM.Text(SSM.LanguageOf(client), key, ...))
+end
+
+local function Heading(client, key, ...)
+    local text = SSM.Text(SSM.LanguageOf(client), key, ...)
+    Server.SendNetworkMessage(client, "SSM_Heading", { text = text:sub(1, 255) }, true)
+end
+
 -- One line to every connected player in their own language, except the ones in `skip`.
 local function SayToEveryone(skip, key, argsFor)
     Server.ForAllPlayers(function(player)
@@ -450,16 +462,39 @@ end
 
 -- Network: who is queued (for the scoreboard) and the taskbar flash -------------------------
 
-local function BroadcastQueue()
-    local ids = {}
+-- Where a queued player stands while they are asked to ready (v1.81b, author 2026-12-07: everyone
+-- should see it on the scoreboard): "r" ready, "u" not yet, "" when nobody is asking them. Asked:
+-- the two of a pending pair, and everyone the uneven fill asked.
+local function ReadyMark(steamId)
+    if Proposal and (Proposal.marine == steamId or Proposal.alien == steamId) then
+        return Proposal.ready[steamId] and "r" or "u"
+    end
+    if Uneven and Uneven.asked[steamId] then
+        return Uneven.ready[steamId] and "r" or "u"
+    end
+    return ""
+end
+
+-- ",5,12r,15u,": client ids, each with its ready mark.
+local function EncodeQueue()
+    local items = {}
     for _, entry in ipairs(Pool) do
         local client = FindClient(entry.steamId)
         if client then
-            ids[#ids + 1] = client:GetId()
+            items[#items + 1] = { id = client:GetId(), mark = ReadyMark(entry.steamId) }
         end
     end
-    table.sort(ids)
-    local encoded = #ids > 0 and ("," .. table.concat(ids, ",") .. ",") or ""
+    table.sort(items, function(x, y) return x.id < y.id end)
+    local parts = {}
+    for i, item in ipairs(items) do
+        parts[i] = item.id .. item.mark
+    end
+    return #parts > 0 and ("," .. table.concat(parts, ",") .. ",") or ""
+end
+
+local lastSentQueue = nil
+local function BroadcastQueue(encoded)
+    lastSentQueue = encoded
     Server.SendNetworkMessage("SSM_JoinPoolQueue", { clients = encoded }, true)
 end
 
@@ -527,8 +562,10 @@ local function Offer(pair)
     end)
 
     local marineClient, alienClient = pair.marine.client, pair.alien.client
-    Say(marineClient, "joinpool_pair_you", alienName, SSM.Text(SSM.LanguageOf(marineClient), "team_marines"), seconds)
-    Say(alienClient, "joinpool_pair_you", marineName, SSM.Text(SSM.LanguageOf(alienClient), "team_aliens"), seconds)
+    SayAction(marineClient, "joinpool_pair_you", alienName, SSM.Text(SSM.LanguageOf(marineClient), "team_marines"), seconds)
+    SayAction(alienClient, "joinpool_pair_you", marineName, SSM.Text(SSM.LanguageOf(alienClient), "team_aliens"), seconds)
+    Heading(marineClient, "joinpool_heading_pair", seconds, SSM.Text(SSM.LanguageOf(marineClient), "team_marines"))
+    Heading(alienClient, "joinpool_heading_pair", seconds, SSM.Text(SSM.LanguageOf(alienClient), "team_aliens"))
     Flash(marineClient)
     Flash(alienClient)
 
@@ -821,12 +858,13 @@ end
 local function TellPick(best, marines, aliens, short, admins)
     for _, client in ipairs(admins) do
         local language = SSM.LanguageOf(client)
-        Say(client, "joinpool_uneven_pick", marines.size, aliens.size, ReadyCount(), best.name,
+        SayAction(client, "joinpool_uneven_pick", marines.size, aliens.size, ReadyCount(), best.name,
             TeamName(language, short), FormatGap(language, best.after))
         if best.body then
-            SSM.Notify(client, SSM.Text(language, "joinpool_uneven_pick_body", best.body.name, best.body.class), true)
+            SSM.NotifyAction(client, SSM.Text(language, "joinpool_uneven_pick_body", best.body.name, best.body.class), true)
         end
-        SSM.Notify(client, SSM.Text(language, "joinpool_uneven_pick_okq"), true)
+        SSM.NotifyAction(client, SSM.Text(language, "joinpool_uneven_pick_okq"), true)
+        Heading(client, "joinpool_heading_okq", best.name, TeamName(language, short))
     end
 end
 
@@ -859,7 +897,8 @@ local function AskBackup(best, short)
             local client = FindClient(id)
             if client then
                 Uneven.asked[id] = true
-                Say(client, key, best.name, TeamName(SSM.LanguageOf(client), short))
+                SayAction(client, key, best.name, TeamName(SSM.LanguageOf(client), short))
+                Heading(client, Config.F4JoinsQueue == true and "joinpool_heading_backup" or "joinpool_heading_backup_no_f4")
             end
         end
     end
@@ -873,11 +912,12 @@ local function ShowPick(best, marines, aliens, short, admins, now)
     Uneven.nextRepeat = now + Config.UnevenRepeatSeconds
     TellPick(best, marines, aliens, short, admins)
     local team = TeamName(SSM.LanguageOf(best.client), short)
+    Heading(best.client, "joinpool_heading_pick", team)
     if not old or old.steamId ~= best.steamId then
         Uneven.pickedAt = now
-        Say(best.client, "joinpool_uneven_pick_you", team)
+        SayAction(best.client, "joinpool_uneven_pick_you", team)
     else
-        Say(best.client, "joinpool_uneven_pick_you_still", team)
+        SayAction(best.client, "joinpool_uneven_pick_you_still", team)
     end
     TellPassedOver(best, short)
     AskBackup(best, short)
@@ -949,11 +989,78 @@ local function AskQueue(short, now, again)
                     Log(NameOf(client) .. " is ready for the gap (joined the pool after the teams went uneven)")
                 else
                     Uneven.asked[id] = true
-                    Say(client, Config.F4JoinsQueue == true and "joinpool_uneven_ready" or "joinpool_uneven_ready_no_f4",
+                    SayAction(client, Config.F4JoinsQueue == true and "joinpool_uneven_ready" or "joinpool_uneven_ready_no_f4",
                         team, Config.UnevenReadySeconds)
+                    Heading(client, Config.F4JoinsQueue == true and "joinpool_heading_ready" or "joinpool_heading_ready_no_f4", team)
                     Flash(client)
                 end
             end
+        end
+    end
+end
+
+-- Players who could still join the SUD Queue: people on the bench who are not in it, not held by
+-- the Skill Requirement, and not someone whose own body is held (they get it back with !afkq or
+-- by rejoining). Returns whether, and the client.
+local function IsOutsider(player)
+    local client = Server.GetOwner(player)
+    local steamId = SteamIdOf(client)
+    if not (steamId and IsBench(player:GetTeamNumber()) and not PoolIndex(steamId)) then
+        return false
+    end
+    if SSM.SkillRequirement_IsHeld and SSM.SkillRequirement_IsHeld(client) then
+        return false
+    end
+    if SSM.SavedPlayers_IsHeld and SSM.SavedPlayers_IsHeld(steamId) then
+        return false
+    end
+    return true, client
+end
+
+local function AnyOutsider()
+    local found = false
+    Server.ForAllPlayers(function(player)
+        if not found and IsOutsider(player) then
+            found = true
+        end
+    end)
+    return found
+end
+
+-- Asks everyone outside the SUD Queue to join it (green). The first time in a fill it also comes as
+-- a heading (v1.81b, author 2026-12-07: the ideal match may be a spectator who has not queued).
+local function TellOutsiders(short)
+    local key = Config.F4JoinsQueue == true and "joinpool_uneven_hint" or "joinpool_uneven_hint_no_f4"
+    local headingKey = Config.F4JoinsQueue == true and "joinpool_heading_join" or "joinpool_heading_join_no_f4"
+    local withHeading = not Uneven.joinHeading
+    Uneven.joinHeading = true
+    Server.ForAllPlayers(function(player)
+        local isOutsider, client = IsOutsider(player)
+        if isOutsider then
+            local team = TeamName(SSM.LanguageOf(client), short)
+            SayAction(client, key, team)
+            if withHeading then
+                Heading(client, headingKey, team)
+            end
+        end
+    end)
+end
+
+-- Admins hear when the pick comes (v1.81b, author 2026-12-07: they had no way to know): once when
+-- the wait starts, and again kSoonSeconds before it ends.
+local kSoonSeconds = 5
+local function TellAdminsWait(admins, left)
+    local seconds = math.max(1, math.ceil(left - 1e-9))
+    if not Uneven.toldWait then
+        Uneven.toldWait = true
+        Uneven.toldSoon = left <= kSoonSeconds
+        for _, client in ipairs(admins) do
+            Say(client, "joinpool_uneven_admin_wait", seconds)
+        end
+    elseif not Uneven.toldSoon and left <= kSoonSeconds then
+        Uneven.toldSoon = true
+        for _, client in ipairs(admins) do
+            Say(client, "joinpool_uneven_admin_soon", seconds)
         end
     end
 end
@@ -970,15 +1077,7 @@ local function AskBench(short, admins, adminKey, now)
         return
     end
     Uneven.nextBench = now + Config.UnevenRepeatSeconds
-    local key = Config.F4JoinsQueue == true and "joinpool_uneven_hint" or "joinpool_uneven_hint_no_f4"
-    Server.ForAllPlayers(function(player)
-        local client = Server.GetOwner(player)
-        local steamId = SteamIdOf(client)
-        if steamId and IsBench(player:GetTeamNumber()) and not PoolIndex(steamId)
-            and not (SSM.SkillRequirement_IsHeld and SSM.SkillRequirement_IsHeld(client)) then
-            Say(client, key, TeamName(SSM.LanguageOf(client), short))
-        end
-    end)
+    TellOutsiders(short)
 end
 
 local function StopUneven(tellQueue)
@@ -1085,10 +1184,28 @@ local function EvaluateUneven(now)
     if #Pool == 0 then
         -- The next player to queue gets the whole wait.
         Uneven.askedAt, Uneven.shown = nil, nil
+        Uneven.toldWait, Uneven.toldSoon = nil, nil
         AskBench(short, admins, "joinpool_uneven_none", now)
         return
     end
-    if not Uneven.askedAt or now - Uneven.askedAt < Config.UnevenReadySeconds then
+    -- With people queued, those outside the SUD Queue are still asked to join it, once (v1.81b);
+    -- AskBench asks them when nobody is queued or ready.
+    if not Uneven.toldOutsiders then
+        Uneven.toldOutsiders = true
+        if now >= Uneven.nextBench then
+            Uneven.nextBench = now + Config.UnevenRepeatSeconds
+            TellOutsiders(short)
+        end
+    end
+    if not Uneven.askedAt then
+        return
+    end
+    -- The wait (UnevenReadySeconds) only runs while someone outside the SUD Queue could still join
+    -- it (v1.81b, author 2026-12-07: "if all available specs are in the queue already then just
+    -- show it earlier").
+    local left = Config.UnevenReadySeconds - (now - Uneven.askedAt)
+    if left > 0 and AnyOutsider() then
+        TellAdminsWait(admins, left)
         return
     end
 
@@ -1141,7 +1258,7 @@ local function ReadyForUneven(client, steamId, how)
     Uneven.ready[steamId] = true
     if Uneven.shown and Uneven.shown.steamId == steamId then
         -- The pick pressing the key again (v1.81a: "You are ready" read as "F4 does nothing").
-        Say(client, "joinpool_uneven_pick_you_still", TeamName(SSM.LanguageOf(client), Uneven.short))
+        SayAction(client, "joinpool_uneven_pick_you_still", TeamName(SSM.LanguageOf(client), Uneven.short))
     else
         Say(client, "joinpool_uneven_ready_ok")
     end
@@ -1246,7 +1363,7 @@ local function HintSpectators(now)
         local steamId = SteamIdOf(client)
         if steamId and player:GetTeamNumber() == kSpectatorIndex and not PoolIndex(steamId)
             and not (SSM.SkillRequirement_IsHeld and SSM.SkillRequirement_IsHeld(client)) then
-            Say(client, key)
+            SayAction(client, key)
         end
     end)
 end
@@ -1273,10 +1390,12 @@ Event.Hook("UpdateServer", function()
             Evaluate()
         end
 
-        if poolChanged or now - lastBroadcast >= kBroadcastSeconds then
+        -- Also at once when someone's ready mark changes (v1.81b).
+        local encoded = EncodeQueue()
+        if poolChanged or encoded ~= lastSentQueue or now - lastBroadcast >= kBroadcastSeconds then
             poolChanged = false
             lastBroadcast = now
-            BroadcastQueue()
+            BroadcastQueue(encoded)
         end
 
         if #Pool > 0 and now - lastShield >= kAFKShieldSeconds then

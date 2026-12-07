@@ -64,6 +64,22 @@ function SSM.Notify(client, text, continued, always)
         kTextColor[1], kTextColor[2], kTextColor[3], text)
 end
 
+
+-- Action requests (v1.81b, author 2026-12-07: "Status stays magenta, action requests are green"):
+-- a line that asks the player to do something (type !readyq, press F4, type !okq) has a green tag
+-- and green text, so it stands apart from the magenta status lines. Shine only.
+local kActionPrefixColor = { 0, 255, 0 }
+local kActionTextColor = { 160, 255, 160 }
+
+function SSM.NotifyAction(client, text, continued)
+    if not (client and Shine and Shine.NotifyDualColour) then
+        return
+    end
+    Shine:NotifyDualColour(client,
+        kActionPrefixColor[1], kActionPrefixColor[2], kActionPrefixColor[3], continued and "" or kPrefix,
+        kActionTextColor[1], kActionTextColor[2], kActionTextColor[3], text)
+end
+
 -- One chat line to everyone on the server (Shine sends to all when the target is nil).
 function SSM.NotifyAll(text, continued, always)
     if not (Shine and Shine.NotifyDualColour) then

@@ -166,7 +166,8 @@ local function NewClient(steamId, virtual)
     client.GetControllingPlayer = function(c) return c.player end
     client.GetIsSpectator = function(c) return c.spectator end
     client.SetIsSpectator = function(c, value) c.spectator = value end
-    client.SetSpectatingPlayer = function() end
+    client.SetSpectatingPlayer = function(c, p) c.following = p end
+    client.GetSpectatingPlayer = function(c) return c.following end
     return client
 end
 
@@ -365,12 +366,15 @@ Locked = false
 -- Taking over by joining (even teams would refuse 3v2, the body is not "one more").
 Sent = {}
 leo.player.score, leo.player.kills, leo.player.skill = 1, 0, 1500
+-- Leo was following Bleu's teammate as a spectator, and the view is still set after the join (v1.81b).
+leo.following = { name = "Teammate" }
 local ok, now = Join(leo, 1)
 check(ok and now == bleuBody and leo.player == bleuBody, "joining the Marines takes over the body")
 check(SSM.SavedPlayers_OldestHeld(1) == nil and SSM.SavedPlayers_HeldCount() == 0, "taken over: nothing held any more")
 check(bleuBody.className == "JetpackMarine" and bleuBody.pres == 50, "the gear and resources stay with the body")
 check(bleuBody.name == "Leo" and bleuBody.score == 1 and bleuBody.skill == 1500, "the name and stats are Leo's")
 check(not leo.spectator, "Leo no longer holds a spectator slot")
+check(leo.following == nil, "v1.81b: the takeover clears the spectator view (no seeing through a teammate)")
 check(not SSM.SavedPlayers_IsHeld(2), "the body is no longer held")
 check(TeamCount(1) == 2 and #Players == 4, "no extra player left behind")
 check(SaidToAll("Leo took Bleu's place."), "takeover line")

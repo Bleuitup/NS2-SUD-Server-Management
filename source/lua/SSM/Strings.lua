@@ -635,6 +635,52 @@ en.joinpool_ok_early = "Noted: the next player picked for %s joins without anoth
 es.joinpool_ok_early = "Anotado: el próximo jugador elegido para %s entra sin otro !okq."
 pt.joinpool_ok_early = "Anotado: o próximo jogador escolhido para os %s entra sem outro !okq."
 
+-- On-screen headings for action requests (v1.81b): short, the chat line has the details.
+en.joinpool_heading_ready = "Type !readyq or press F4 to join %s"
+es.joinpool_heading_ready = "Para entrar en %s, escribir !readyq o presionar F4"
+pt.joinpool_heading_ready = "Para entrar nos %s, digite !readyq ou aperte F4"
+
+en.joinpool_heading_ready_no_f4 = "Type !readyq to join %s"
+es.joinpool_heading_ready_no_f4 = "Para entrar en %s, escribir !readyq"
+pt.joinpool_heading_ready_no_f4 = "Para entrar nos %s, digite !readyq"
+
+en.joinpool_heading_backup = "Type !readyq or press F4 to be the backup"
+es.joinpool_heading_backup = "Para quedar de reserva, escribir !readyq o presionar F4"
+pt.joinpool_heading_backup = "Para ficar de reserva, digite !readyq ou aperte F4"
+
+en.joinpool_heading_backup_no_f4 = "Type !readyq to be the backup"
+es.joinpool_heading_backup_no_f4 = "Para quedar de reserva, escribir !readyq"
+pt.joinpool_heading_backup_no_f4 = "Para ficar de reserva, digite !readyq"
+
+en.joinpool_heading_pair = "Type !readyq within %d seconds to join %s"
+es.joinpool_heading_pair = "Escribir !readyq en los próximos %d segundos para entrar en %s"
+pt.joinpool_heading_pair = "Digite !readyq nos próximos %d segundos para entrar nos %s"
+
+en.joinpool_heading_pick = "You are the pick for %s: waiting for an admin's !okq"
+es.joinpool_heading_pick = "Es quien entra en %s: falta el !okq de un admin"
+pt.joinpool_heading_pick = "Você é quem entra nos %s: falta o !okq de um admin"
+
+en.joinpool_heading_okq = "%s is the pick for %s: type !okq to approve"
+es.joinpool_heading_okq = "%s entra en %s: escriba !okq para aprobar"
+pt.joinpool_heading_okq = "%s entra nos %s: digite !okq para aprovar"
+
+en.joinpool_heading_join = "%s need a player: press F4 or type !joinq"
+es.joinpool_heading_join = "Falta un jugador en %s: presionar F4 o escribir !joinq"
+pt.joinpool_heading_join = "Falta um jogador nos %s: aperte F4 ou digite !joinq"
+
+en.joinpool_heading_join_no_f4 = "%s need a player: type !joinq"
+es.joinpool_heading_join_no_f4 = "Falta un jugador en %s: escribir !joinq"
+pt.joinpool_heading_join_no_f4 = "Falta um jogador nos %s: digite !joinq"
+
+-- v1.81b: when the pick comes, for admins.
+en.joinpool_uneven_admin_wait = "Admins: the pick is shown in %d seconds (sooner if nobody else is left to join), so players outside the SUD Queue can still join it. An !okq before then approves whoever is picked."
+es.joinpool_uneven_admin_wait = "Admins: el elegido se muestra en %d segundos (antes si no queda nadie más para entrar), así los que no están en la SUD Queue todavía pueden sumarse. Un !okq antes de eso aprueba a quien resulte elegido."
+pt.joinpool_uneven_admin_wait = "Admins: o escolhido aparece em %d segundos (antes se não sobrar mais ninguém para entrar), assim quem não está na SUD Queue ainda pode entrar nela. Um !okq antes disso aprova quem for escolhido."
+
+en.joinpool_uneven_admin_soon = "Admins: the pick is shown in %d seconds."
+es.joinpool_uneven_admin_soon = "Admins: el elegido se muestra en %d segundos."
+pt.joinpool_uneven_admin_soon = "Admins: o escolhido aparece em %d segundos."
+
 en.joinpool_ok_failed = "The server could not put %s on the team."
 es.joinpool_ok_failed = "El servidor no pudo poner a %s en el equipo."
 pt.joinpool_ok_failed = "O servidor não conseguiu colocar %s no time."

@@ -81,8 +81,8 @@ local AFKResets = {}
 local Admins = {}
 ShineUsers = {}
 Shine = {
-    NotifyDualColour = function(_, client, _, _, _, prefix, _, _, _, text)
-        Notified[#Notified + 1] = { client = client, text = text }
+    NotifyDualColour = function(_, client, r, g, b, prefix, _, _, _, text)
+        Notified[#Notified + 1] = { client = client, text = text, green = (r == 0 and g == 255 and b == 0) }
     end,
     Hook = { Add = function(name, id, fn) if name == "PlayerSay" then ChatHook = fn end end },
     HasAccess = function(_, client, access) return Admins[client] and access == "sud_joinpool" end,
@@ -245,12 +245,18 @@ check(Has(p1, "Type !readyq within 30 seconds") and Has(p2, "Type !readyq within
 local flashes = 0
 for _, n in ipairs(Net) do if n.name == "SSM_JoinPoolAttention" then flashes = flashes + 1 end end
 check(flashes == 2, "taskbar flash sent to both")
-local queueMsg
-for _, n in ipairs(Net) do if n.name == "SSM_JoinPoolQueue" then queueMsg = n.data.clients end end
-check(queueMsg and queueMsg:find("," .. p1.client.id .. ",", 1, true) and queueMsg:find("," .. p2.client.id .. ",", 1, true), "scoreboard list has both")
+local function LastQueue()
+    local last
+    for _, n in ipairs(Net) do if n.name == "SSM_JoinPoolQueue" then last = n.data.clients end end
+    return last
+end
+check(LastQueue() == "," .. math.min(p1.client.id, p2.client.id) .. "u," .. math.max(p1.client.id, p2.client.id) .. "u,",
+    "scoreboard list has both, marked unready while the pair is offered (v1.81b)")
 
 Say(p1, "!readyq")
 check(Has(p1, "Waiting for"), "first ready waits")
+Run(0.5)
+check(LastQueue():find("," .. p1.client.id .. "r,", 1, true) and LastQueue():find("," .. p2.client.id .. "u,", 1, true), "v1.81b: the ready one marked ready at once")
 check(#Joins == 0, "nobody moved after one ready")
 Say(p2, "!readyq")
 check(#Joins == 2, "both moved after both ready")
@@ -926,9 +932,9 @@ check(Count(watcher, "Marines need a player. Press the ready room key (default F
 check(not Has(p1, "Press the ready room key (default F4) or type !joinq to join"), "queued players are not asked to queue")
 check(#SSM.JoinPool_GetPool() == 1, "not being ready does not drop anyone from the queue")
 Run(20)
-check(Count(watcher, "Marines need a player. Press the ready room key") == 1, "bench not asked again within 30 s")
+check(Count(watcher, "Marines need a player. Press the ready room key") == 2, "bench asked again 30 s after the first ask (v1.81b: asked at the start, queue or not)")
 Run(15)
-check(Count(watcher, "Marines need a player. Press the ready room key") == 2, "bench asked again after 30 s")
+check(Count(watcher, "Marines need a player. Press the ready room key") == 2, "bench not asked again within 30 s")
 check(Count(Admin, "Nobody in the SUD Queue is ready") == 1, "admins told only once")
 check(Count(p1, "Type !readyq or press the ready room key (default F4) within 20") >= 2, "queued players asked again")
 Say(p1, "!readyq"); Run(1.5)
@@ -1397,6 +1403,112 @@ for _, lang in ipairs({ "es", "pt" }) do
     Say(Admin, "!okq")
     check(Has(m[1], lang == "es" and "con la aprobación de A1" or "com a aprovação de A1"), lang .. ": done line")
 end
+-- v1.81b: action requests are green in chat and also come as an on-screen heading; status lines
+-- stay magenta.
+local function Green(player, pattern)
+    for _, n in ipairs(Notified) do
+        if n.client == player.client and n.text:find(pattern, 1, true) then return n.green end
+    end
+end
+local function Headings(player)
+    local out = {}
+    for _, n in ipairs(Net) do
+        if n.name == "SSM_Heading" and n.client == player.client then out[#out + 1] = n.data.text end
+    end
+    return out
+end
+local function HasHeading(player, text)
+    for _, h in ipairs(Headings(player)) do if h == text then return true end end
+    return false
+end
+Short(8, { config = { UnevenAutoSeconds = 0 } })
+near = NewPlayer("Near", kSpectatorIndex, 1000); far = NewPlayer("Far", kSpectatorIndex, 1800)
+Say(near, "!joinq"); Say(far, "!joinq"); Run(7.5)
+check(Green(near, "Marines need a player. Type !readyq") == true, "green: the ready ask")
+check(HasHeading(near, "Type !readyq or press F4 to join Marines"), "heading: the ready ask")
+check(Green(m[1], "NS2 SUD is working on it") == false, "magenta: the public status line")
+check(#Headings(m[1]) == 0, "no heading for status")
+Say(near, "!readyq"); Run(21)
+check(Green(near, "You are the closest match for Marines") == true and HasHeading(near, "You are the pick for Marines: waiting for an admin's !okq"), "green + heading: the pick")
+check(Green(Admin, "Near is the closest elo match") == true and Green(Admin, "Type !okq to approve") == true, "green: the admins' lines")
+check(HasHeading(Admin, "Near is the pick for Marines: type !okq to approve"), "heading: the admins' !okq")
+check(Green(far, "to be the backup") == true and HasHeading(far, "Type !readyq or press F4 to be the backup"), "green + heading: the backup ask")
+check(Green(near, "You are ready") == false, "magenta: a reply that needs nothing more")
+Say(Admin, "!okq")
+check(Green(m[1], "Near joined Marines from the SUD Queue") == false, "magenta: the result")
+Reset(); m, a = Teams(6)
+p1 = NewPlayer("Pepito", kSpectatorIndex, 1100); p2 = NewPlayer("Juancito", kTeamReadyRoom, 1100)
+Say(p1, "!joinq"); Say(p2, "!joinq"); Run(1.5)
+check(Green(p1, "Type !readyq within 30 seconds") == true and #Headings(p1) == 1 and Headings(p1)[1]:find("Type !readyq within 30 seconds to join ", 1, true) == 1, "green + heading: the pair offer")
+Short(8); local bench = NewPlayer("Bench", kSpectatorIndex, 1000); Run(8)
+check(Green(bench, "Press the ready room key (default F4) or type !joinq") == true and #Headings(bench) == 1
+    and Headings(bench)[1] == "Marines need a player: press F4 or type !joinq", "green, and a heading the first time: the bench hint")
+Run(31)
+check(Count(bench, "Press the ready room key (default F4) or type !joinq") == 2 and #Headings(bench) == 1, "the repeat: chat only")
+Say(p1, "!lang es"); Short(8)
+p1 = NewPlayer("P1", kSpectatorIndex, 1000); Say(p1, "!lang es"); Say(p1, "!joinq"); Run(7.5)
+check(HasHeading(p1, "Para entrar en Marines, escribir !readyq o presionar F4"), "heading in the player's language")
+
+-- v1.81b (author 2026-12-07): A, the best match, is a spectator outside the SUD Queue; B and C are
+-- queued and ready at once. A is asked to join, admins hear when the pick comes, and the 20 s wait
+-- runs only while someone outside the queue could still join.
+Short(8)
+local B = NewPlayer("B", kSpectatorIndex, 1600); local C = NewPlayer("C", kSpectatorIndex, 1700)
+local A = NewPlayer("A", kSpectatorIndex, 1000)
+Say(B, "!joinq"); Say(C, "!joinq"); Run(7.5)
+Say(B, "!readyq"); Say(C, "!readyq")
+check(Has(A, "Marines need a player. Press the ready room key (default F4) or type !joinq") and HasHeading(A, "Marines need a player: press F4 or type !joinq"),
+    "A: asked to join, with a heading, though B and C are ready")
+check(not Has(B, "or type !joinq to join the SUD Queue"), "B: in the queue, not asked to join it")
+check(Count(Admin, "Admins: the pick is shown in 20 seconds (sooner if nobody else is left to join)") == 1, "admins: told when the pick comes")
+Run(13)
+check(not Shown() and not Has(Admin, "the pick is shown in 5 seconds"), "19 s: still waiting, no warning yet")
+Run(1.5)
+check(Count(Admin, "Admins: the pick is shown in 5 seconds.") == 1, "admins: 5 s warning")
+Say(A, "!joinq"); Run(1)
+check(U().ready[A.client.steamId] and not Shown(), "A joins: ready at once; m[8] could still join, so the wait goes on")
+Run(5)
+check(Shown() and Shown().name == "A", "at 25 s: A, the closest match, is the pick")
+check(Count(Admin, "the pick is shown in 5 seconds") == 1, "the warning came once")
+
+-- Everyone on the bench is queued: no wait, the pick shows as soon as the fill starts.
+Short(8)
+B = NewPlayer("B", kSpectatorIndex, 1600); C = NewPlayer("C", kSpectatorIndex, 1700)
+Say(B, "!joinq"); Say(C, "!joinq"); Say(m[8], "!joinq"); Run(7.5)
+Say(B, "!readyq"); Run(1.5)
+check(Shown() and Shown().name == "B", "nobody outside the queue: picked without the 20 s")
+check(not Has(Admin, "the pick is shown in"), "no wait, so no timing line")
+
+-- The last one outside joins during the wait: shown then.
+Short(8)
+B = NewPlayer("B", kSpectatorIndex, 1600)
+Say(B, "!joinq"); Run(7.5); Say(B, "!readyq"); Run(4)
+check(not Shown(), "m[8] outside: waiting")
+Say(m[8], "!joinq"); Run(1.5)
+check(Shown() ~= nil, "the last one outside joined: the pick shows at once")
+
+-- Someone whose own body is held does not count as able to join.
+Short(8)
+SSM.SavedPlayers_IsHeld = function(id) return id == 9000 end
+B = NewPlayer("B", kSpectatorIndex, 1600)
+Say(B, "!joinq"); Run(7.5); Say(B, "!readyq"); Run(1.5)
+check(Shown() and Shown().name == "B", "a held body's owner on the bench is not waited for")
+
+-- v1.81b: the scoreboard marks during the uneven fill.
+Short(8)
+near = NewPlayer("Near", kSpectatorIndex, 1000); far = NewPlayer("Far", kSpectatorIndex, 1800)
+Say(near, "!joinq"); Say(far, "!joinq"); Run(1.5)
+check(not LastQueue():find("[ru]"), "marks: plain SUD Queue before anyone is asked")
+Run(6)
+check(LastQueue():find("," .. near.client.id .. "u,", 1, true) and LastQueue():find("," .. far.client.id .. "u,", 1, true), "marks: asked players unready")
+Say(near, "!readyq"); Run(1)
+check(LastQueue():find("," .. near.client.id .. "r,", 1, true), "marks: ready")
+m[8].team = kTeam1Index; Run(1.5)
+check(not LastQueue():find("[ru]"), "marks: gone when the teams are even")
+local late = NewPlayer("Late", kSpectatorIndex, 1000)
+m[8].team = kSpectatorIndex; Run(7.5); Say(late, "!joinq"); Run(1)
+check(LastQueue():find("," .. late.client.id .. "r,", 1, true), "marks: joined for the gap, ready at once")
+
 -- v1.81a (author 2026-12-07, after an 8v8 where an !afkq place stayed empty): an early !okq is
 -- kept, the pick joins on their own after 20 s within the limit, the queue is asked for a backup,
 -- and the pick pressing the key again is told it is the pick.
@@ -1430,9 +1542,9 @@ NoHold()
 
 Short(8, { config = kAuto }); m[8].team = kTeam1Index; Hold(m[8], 9000, "Skulk", true); Run(30)
 p1 = NewPlayer("Ktre", kSpectatorIndex, 1000)
-PressF4(p1, false); Run(21)
+PressF4(p1, false); Run(1.5)
 check(Shown() and Shown().body and Has(Admin, "They would take over [AFK] Juan (Skulk)."), "timeout, [AFK] body: picked")
-MaxPlayers = 16; Run(21)
+MaxPlayers = 16; Run(20)
 check(p1.team == kTeam1Index, "timeout: into an [AFK] body")
 NoHold()
 
@@ -1499,7 +1611,7 @@ do
     local function Places(text) local out = {} for p in (text or "none"):gmatch("%%[%a%%]") do out[#out + 1] = p end return table.concat(out) end
     local bad = {}
     for key, t in pairs(texts) do
-        if key:find("^joinpool_uneven") or key:find("^joinpool_ok") or key == "joinpool_added_wait" or key == "cmd_okq" or key == "cmd_ready" then
+        if key:find("^joinpool_uneven") or key:find("^joinpool_ok") or key:find("^joinpool_heading") or key == "joinpool_added_wait" or key == "cmd_okq" or key == "cmd_ready" then
             if not (t.en and t.es and t.pt) or Places(t.en) ~= Places(t.es) or Places(t.en) ~= Places(t.pt) then bad[#bad + 1] = key end
         end
     end

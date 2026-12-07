@@ -58,7 +58,9 @@ Only connected players are listed, and players at 0 are left out. Ties on rounds
 minutes, and the other way round. Before any round has been counted, both commands say so in one
 line. The console command works on its own; the chat commands need Shine. Nothing is enforced.
 
-All of the mod's chat messages carry a magenta `[NS2 SUD]` tag.
+All of the mod's chat messages carry a magenta `[NS2 SUD]` tag. From v1.81b the SUD Queue's
+action requests (type `!readyq` or press F4, the pick waiting for `!okq`, an admin's `!okq`, the
+hints to join it) are green instead, tag and text, so they stand apart from status lines.
 
 - A round counts when the player was on Marines or Aliens at any moment of its first 2 minutes.
 - Joining later than that is subbing in, and counts as sitting the round out: back to 0.
@@ -241,6 +243,10 @@ On every server, ported from Dragon's NSL Mod.
   game removes them as usual and someone else can take command right away. Whatever they had is
   lost.
 
+A spectator who takes over a held body is taken out of the spectator view first (v1.81b): on the
+8v8, two players who took over an `[AFK]` body from spectator kept seeing the game through the
+teammate they had been following.
+
 ### Going AFK: `!afkq` (v1.8)
 
 - A living player on Marines or Aliens types `!afkq` during a round: they go to the ready room
@@ -271,7 +277,8 @@ On every server, ported from Dragon's NSL Mod.
 During a live 6v6 or 7v7 round, players waiting to get in no longer need an admin to pair them.
 
 - **`!joinq`** (spectators and the ready room, live rounds only) puts a player in the join pool.
-  The scoreboard shows them as `SUD Queue`. `!exitq` leaves it, `!listq` lists who is in it.
+  The scoreboard shows them as `SUD Queue`. While they are asked to ready (a pair offer, or a
+  short team), it says `SUD Queue - Ready` or `SUD Queue - Unready` (v1.81b), for everyone to see. `!exitq` leaves it, `!listq` lists who is in it.
 - **F4 from spectator does the same** (v1.5): whenever `!joinq` would take them, a spectator who
   presses F4 joins the pool and stays a spectator, instead of going to the ready room. Pressed again,
   it says how to leave. Any other time F4 works as usual, and moves to the ready room by an admin or
@@ -321,12 +328,23 @@ During a live 6v6 or 7v7 round, players waiting to get in no longer need an admi
 
 ### Uneven teams
 
+From v1.81b the requests to act also show as a short heading in big magenta text in the middle of
+the screen for about 5 seconds, besides the green chat line: the ready ask, the backup ask, a pair
+offer, the pick's "waiting for an admin's `!okq`" and the admins' "type `!okq`".
+
 New in v1.61a. When one team has been short of players for more than 5 seconds, at any sizes and
 whether someone crashed or left:
 
 - Everyone is told the teams are uneven and the server is working on it, players in the pool are
   asked to type `!readyq` or press F4 within 20 seconds, and admins are told they will have to
   approve.
+- **Players outside the pool** (v1.81b): spectators and the ready room are asked to press F4 or
+  type `!joinq` as soon as the fill starts, also when the pool already has ready players (the
+  best match may not have queued yet), the first time with an on-screen heading.
+- **The 20 seconds only run while someone outside the pool could still join it** (v1.81b): once
+  everyone on the bench is queued (not counting players held by the skill requirement or whose
+  own body is held), the pick is shown at once. Admins are told when the wait starts ("the pick
+  is shown in 20 seconds") and again 5 seconds before it ends.
 - From v1.63, whoever joins the pool once the teams are seen uneven (the first 5 seconds
   included), with F4 or `!joinq`, counts as ready at once: they joined to fill the gap. Players
   already queued before still have to say so; for them F4 is the same as `!readyq`, as a spectator
