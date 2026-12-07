@@ -16,7 +16,7 @@ lives in `mod.settings` and is written for players, not coders.
 NS2 Launch Pad layout, matching the author's other mods:
 
 ```
-mod.settings                       Workshop metadata and description (never put a backslash in it; Steam caps the description at 8000 characters, 6.6k at v1.81)
+mod.settings                       Workshop metadata and description (never put a backslash in it; Steam caps the description at 8000 characters, 7.5k at v1.82)
 preview.jpg                        Workshop preview, 512x512 (author's GPT artwork; Launch Pad scales it to 512)
 source/lua/entry/SSM.entry         entry: Shared, Server and Client (since v1.2: the pause, and Saved Players' client fix)
 source/lua/SSM/Shared.lua          loads Pause/Shared.lua (server, client and predict)
@@ -331,6 +331,20 @@ one client fix (below).
   them straight back in, as for a disconnect. The SUD Queue's uneven fill shows the body as
   `[AFK] Name` (`SavedPlayers_OldestHeld` now returns the tagged name; the string lost its literal
   `[D/C]`). Not checked in game: the stand-in's hand-over and the ready room spawn.
+- **v1.82 (author 2026-12-07): spectator, and F4 = `!afkq`.** "when you do !afkq you get sent to
+  spectator immediately, instead of readyroom. When you're playing and press F4 (readyroom) this
+  also generates a D/C body in your place, and you get sent to the spectator as well"; "get rid
+  of the readyroom in most cases except pregame". `ToSpectator` (forced `JoinTeam` to
+  `kSpectatorIndex`, the ready room as fallback) for `GoAfk` and dead players; `LeaveTeam` is
+  shared by `!afkq` and the key. The key: a second `NS2Gamerules:JoinTeam` wrap takes an unforced,
+  non-internal move to the ready room by a human on team 1/2 in a started game when
+  `FromReadyRoomKey()` finds `NS2ConsoleCommands_Server.lua` on the stack (levels 3-30). The
+  game's private `ReadyRoom` tail-calls `JoinTeam`, but its caller `OnCommandReadyRoom` (same file)
+  does not, so the file is on the stack (checked in the installed build). Its only other unforced
+  ready room move is the cheats-only debug `switch`. Commanders just spectate; a body already held
+  for them: not handled, the game's move goes through. The leaver is not queued (author: "No, just
+  spectator"): `SSM.SavedPlayers_LeftByKey(client, kF4Window)` makes the Join Pool's F4 hook skip
+  them. Off with `AfkEnabled` / `Enabled`. Not seen in game.
 - **Scoreboard entry** (v1.3c): vanilla `Gamerules:OnClientDisconnect` compares
   `playerInfo.clientIndex`, a field `PlayerInfoEntity` never sets, so it never destroys anything;
   an entry goes when its player is destroyed (`Player:OnDestroy`) or is gone (`UpdateScore`). So
@@ -423,7 +437,10 @@ reset to GitHub's on 2026-11-21 at the author's request; Lockteams' `release/2.2
   8v8, 4 Dec, Starcetereus (field 2,798, comm 620) hopping out made a +24 7v7 read -287, and the
   pool offered a ~4,370 marine joiner three times, each in the second he left the hive. Compared as
   the same client, or by NS2 ID. Older builds without the field: chair only, as before.
-- **Only 6v6 and 7v7** (`TeamSizes`), both teams the same size. **Uneven teams are shelved:** they
+- **Pairs at 1v1 to 7v7 from v1.82** (`TeamSizes`, author 2026-12-07: "while we never actually
+  play 4v4, I need this to work in these sizes so that we can test"; 6v6 and 7v7 before; a server
+  file with the key keeps its value, so the 8v8's `[6, 7]` stays until the Server Administration
+  session changes it), both teams the same size. **Uneven teams are shelved:** they
   usually mean a crash, and Saved Players holds the body, which a joiner would take over (pairs
   only; v1.61a fills uneven teams with an admin's approval, below). Any
   virtual client on a team (held body, bot) pauses the pool. Idea for later (author): a joiner
@@ -475,7 +492,16 @@ reset to GitHub's on 2026-11-21 at the author's request; Lockteams' `release/2.2
   2026-12-07): `SSM_Heading`, short text in big magenta (AgencyFB large bordered, x1.25 GUIScale,
   30% down), 5 s then a 1 s fade, newest replaces; sent with the ready ask, backup ask, pair offer,
   the pick's line and the admins' `!okq` line (Bleu picked all three groups; the chat line still
-  goes too). Not yet seen in game. **Taskbar:** the pair's game window flashes
+  goes too). Not yet seen in game. **v1.82** (author 2026-12-07): Ready green (0,1,0), Unready
+  dark orange (1,0.55,0); the heading green, `kAgencyFB_Large` at `GUIScale(1)` with no outline
+  ("like the exo's respec at an armory text"), the pick's own heading magenta (`status`), and a
+  magenta `kAgencyFB_Medium` sub line under the admins' `!okq` heading with both team averages
+  after joining (`joinpool_heading_okq_elo`). **Status line** (`SSM_QueueStatus`, text template
+  and seconds left; sent per language on change and every 5 s): magenta `kAgencyFB_Medium` on a
+  black 70% box (the Hive Spawn Selector's), centered at `GUIScale(96)` under the top HUD bar (the
+  author moved it there from the all talk line's spot near the bottom, which covered the weapon
+  bar); `%d` counts down on the client. Search / all ready / waiting for `!okq` / still looking;
+  hidden with no fill. **Taskbar:** the pair's game window flashes
   (`Client.WindowNeedsAttention`, the call the game uses when a round starts).
 - **F4** (author, 2026-11-26, v1.5): a spectator's F4 does what `!joinq` does whenever `!joinq`
   would take them (`TakesPlayer`: pool on, live, locked, on the bench), and they stay a spectator;
@@ -525,6 +551,17 @@ admin ran `sh_unlockteamsv2`.
   `AskBench` keeps asking every 30 s when nobody is queued or ready), heading the first time
   only. `TellAdminsWait`: `joinpool_uneven_admin_wait` once when the wait starts, and
   `joinpool_uneven_admin_soon` 5 s before the end; reset when the pool empties.
+- **v1.82 search (author 2026-12-07):** "Waiting 25 seconds to find an optimal match is a good
+  and reasonable price to pay for a balanced game", so the pick and `!okq` only come
+  `UnevenSearchSeconds` (25) after the announcement (`Uneven.searchEndsAt`; pick 30 s after the
+  leave with the 5 s detection). Early end only when `EveryoneReady()` (no outsider, pool not
+  empty, every entry ready; the author's pick of "queued AND READY"), after a
+  `UnevenAllReadySeconds` (2) "All specs are ready" flash ("to convey the process got sped up");
+  a newcomer during the flash cancels it. `!okq` before the pick: refused with the seconds left
+  (`joinpool_ok_wait`). Removed: `earlyOk` (v1.81a), `UnevenReadySeconds` (ignored in old files),
+  the admins' wait/soon lines. The pick cannot `!okq` themselves (`joinpool_ok_self`); approvers
+  are `ApproversFor(admins, best)`, so a pick who is the only admin is "no admin online". A round
+  reset tells the pool it was cleared (`joinpool_reset`).
 - **Pick:** smallest gap after joining, no `MaxDifference` (the pool may be one person), ties to
   whoever waited longest. Admins see the resulting team average difference.
 - **`!okq`:** one admin, either team, `SSM.IsAdmin(client, "sud_joinpool")`, so TrustedPlayer yes
@@ -770,6 +807,14 @@ talk off.
 ## Open threads (remind the author)
 
 - **v1.8 released 2026-12-06** (Workshop 05:41 UTC, tag `v1.8` on `f6b6d4c`), not yet tried in game: `!afkq` (see Saved Players), and Auto Shuffle waiting for an even, steady number of players (see Auto Shuffle; only the 8v8 has Auto Shuffle on). To see in game: the hand-over to the ready room (lifeform shown, spawn spot, the client's team), the `[AFK]` row, coming back with `!afkq` on locked teams, a takeover, the uneven fill picking it up.
+- **v1.82 built on `feat/v1.82`, not committed or released** (author's requests 2026-12-07 after
+  the Tram test): `!afkq` and F4 on a team to spectator with a held body, pairs at 1v1 to 7v7, the
+  25 s search with the status line and the "All specs are ready" early end, `!okq` only after
+  it, no self-approval, green headings and the admins' elo line, colored Ready / Unready, the
+  reset notice. Server files: the 8v8's `SSM_JoinPool.json` keeps `TeamSizes` `[6, 7]` (and an
+  unused `UnevenReadySeconds`); small-size tests there need the Server Administration session.
+  To see in game: the status line's place with the spectator and commander top bars, the
+  heading's font, F4 on a team (stack check), the flash.
 - **v1.81b released 2026-12-07** (author confirmed the Workshop publish; tag `v1.81b` on `3e686e4`, from `fix/takeover-view-ui`), not yet seen in game, from the Server Administration session's notes on Bleu's 8v8 test (04:00-04:11 UTC): a takeover from spectator clears the spectator view (see Saved Players); SUD Queue action requests green in chat and as an on-screen magenta heading; `SUD Queue - Ready` / `- Unready` on the scoreboard while asked to ready. The uneven fill also asks players outside the queue to join it at once, waits the 20 s only while one of them could still join, and tells admins when the pick comes (author's A/B/C case: A, the best match, a spectator not yet queued). To see with real players (the author tests it live, not on Launch Pad): a spectator following a teammate who takes over a held body, the view and controls; the heading's size and place; the green lines; the scoreboard label.
 - **v1.81a released 2026-12-07** (author confirmed the Workshop publish; tag `v1.81a` on `bfede75`), not yet tried in game: AFK off in passworded and Thunderdome games (see AFK off) and Spectator On Connect off with a password. Also (2026-12-07, branch `fix/okq-timeout`) the SUD Queue fill: an early `!okq` is kept, the pick joins on their own after 20 s within 95 (not into `[D/C]` bodies), unready queued players are asked to be the backup, and the pick readying again is told they are the pick (see Uneven fill). To see in game: an `!afkq` place filled by the timeout, an early `!okq`, the backup line. New config file `SSM_AfkOff.json`. To see in game: a passworded game left idle past afkkick's warn time, paused and not, and a player joining it landing in the ready room.
 - **v1.81 released 2026-12-06** (author confirmed the Workshop publish; tag `v1.81` on `926faf9`, built on `fix/queue-messages` and merged into `main`), not yet tried in game: SUD Queue messages and the 3 s grace, Skill Requirement log lines, the full `!mycomm` / `!comm` console list, the ready labels (the author removes them from Improved Tooltips), Auto Shuffle needing 12 players, `!noshuffle` any time before the shuffle, the shorter description. Changes image: `docs/SSM-changes-v1.81.png` (untracked). The queue part came from a review of the 8v8 logs since the SUD Queue began (notes in git-ignored `private/analysis/`). Rule from the author: whoever presses F4 or queues after a place opened is clearly ready; whoever queued before must show they are attentive. Pair offers still need `!readyq` from both (0 of 16 placed in the logs); F4 as the answer to a pair offer, and counting a player who queued just before the offer as ready, are open ideas, not agreed.
@@ -912,13 +957,13 @@ Moved from Bleu's Improved Tooltips 1.21 (`ImprovedTooltips_TournamentReady.lua`
   a map change, not after a restart, Thunderdome, the off switch), the round-start line, pause and
   resume with their chat lines, the per-team limit and round reset, pause on disconnect, and the
   game-chat fallback without Shine. Not the frozen world itself.
-- `lua test/joinpool.lua`: who is offered (sizes, held bodies, slots, limit and the far-apart rule), the gap maths with side offsets and commander skill, best pair and way round, the lines and the flash, `!ready`, the Lockteams requirement (missing, disabled, open), unlock mid-round (kept, paused, told once, pending pair cancelled) and re-lock, the Lockteams lift and restore, normal joins, the half-done undo, expiry, cancel on changed teams, the commands, round end, AFK shield, the admin switch, the round-start wait, Spanish, F4 (both hook orders, already in, every case where F4 stays as usual, other mods' moves, stale marks, ready room and team players, F4 joiners paired), the spectator hint (timing, who gets it, a new round, skipped while the pool cannot place anyone, the settings, Spanish), the uneven fill (trigger, messages, pick, approval, re-check, bodies, no admin, slots, every way it stops, one at a time), ready for the gap (v1.63: F4 and `!joinq` joiners ready, the 5 s window, queued-before players readying with F4 in both hook orders and in the ready room, no gap, `F4JoinsQueue` off, a held body, no admin, the log), the nominated commander out of the chair (v1.7a: by client, by NS2 ID, other team, none, older build, a broken entry), the over-limit flip, the queue lines and log, texts matching in three languages, v1.81 (passed-over line once per pick and to late readies, the pick's 30 s repeat, unlock during an announced search and before it, the 3 s ready room key grace after a gap fill and a pair, forced moves in the grace, players the queue did not place). 348 checks.
+- `lua test/joinpool.lua`: who is offered (sizes, held bodies, slots, limit and the far-apart rule), the gap maths with side offsets and commander skill, best pair and way round, the lines and the flash, `!ready`, the Lockteams requirement (missing, disabled, open), unlock mid-round (kept, paused, told once, pending pair cancelled) and re-lock, the Lockteams lift and restore, normal joins, the half-done undo, expiry, cancel on changed teams, the commands, round end, AFK shield, the admin switch, the round-start wait, Spanish, F4 (both hook orders, already in, every case where F4 stays as usual, other mods' moves, stale marks, ready room and team players, F4 joiners paired), the spectator hint (timing, who gets it, a new round, skipped while the pool cannot place anyone, the settings, Spanish), the uneven fill (trigger, messages, pick, approval, re-check, bodies, no admin, slots, every way it stops, one at a time), ready for the gap (v1.63: F4 and `!joinq` joiners ready, the 5 s window, queued-before players readying with F4 in both hook orders and in the ready room, no gap, `F4JoinsQueue` off, a held body, no admin, the log), the nominated commander out of the chair (v1.7a: by client, by NS2 ID, other team, none, older build, a broken entry), the over-limit flip, the queue lines and log, texts matching in three languages, v1.81 (passed-over line once per pick and to late readies, the pick's 30 s repeat, unlock during an announced search and before it, the 3 s ready room key grace after a gap fill and a pair, forced moves in the grace, players the queue did not place), v1.82 (status countdown, the all-ready flash and a newcomer during it, headings' status and sub line, self-approval, the reset notice, the F4 leaver not queued, the early `!okq` refusal). 432 checks.
 - `lua test/savedplayers.lua`: who is kept, the held slot, Lockteams, taking over by joining
   (gear stays, name and stats follow the person), reconnecting straight back in with Spectator On
   Connect leaving them alone, `sud_swap` (access, commander rule, names, swap back with stats),
   round reset, the off switch, dead players not kept and a held body that dies let go with its
   pres kept (v1.3c), one scoreboard entry per body and none left over, commanders only kept where
-  the pause is allowed or with `KeepCommandersInPublicGames` (v1.5), what the Join Pool reads (v1.61a), held bodies let go after 2 minutes with nobody on the server (the wait, reconnecting in time, starting over, a spectator counting), and `!afkq` (v1.8: the hold, the person in the ready room with their stats and entry, back by `!afkq` past the lock and through the door to their own body, takeover, "gone", `sud_swap` by the `[AFK]` name, commander and spectator refusals, dead players, one body per person, reconnecting, Spanish, reset, the switch, `!help`). 123 checks. Not the engine hand-over
+  the pause is allowed or with `KeepCommandersInPublicGames` (v1.5), what the Join Pool reads (v1.61a), held bodies let go after 2 minutes with nobody on the server (the wait, reconnecting in time, starting over, a spectator counting), and `!afkq` (v1.8: the hold, the person in the ready room with their stats and entry, back by `!afkq` past the lock and through the door to their own body, takeover, "gone", `sud_swap` by the `[AFK]` name, commander and spectator refusals, dead players, one body per person, reconnecting, Spanish, reset, the switch, `!help`; v1.82: spectator instead of the ready room, F4 on a team through a stand-in for the game's file, commanders, dead players, pregame and other moves untouched). 136 checks. Not the engine hand-over
   itself.
 - `lua test/alltalk.lua`: on at map load and at the move to the ready room (not at round end),
   Shine's line only when it changes, not saved, an admin's off kept until then, `AllTalkOff` and
@@ -964,6 +1009,6 @@ Dragon's NSL Mod is whitelisted and does the same, and Dragon is no longer aroun
 
 ## Versioning
 
-Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, released inside v1.62; v1.62 (the author's number): the Player Menu, released 2026-11-30; v1.63 (the author's number): whoever joins the SUD Queue during a gap is ready, F4 readies those queued before, released 2026-12-02; v1.7: Auto Shuffle, and all talk on at the move to the ready room, released 2026-12-03; v1.7a: the SUD Queue counts the nominated commander at commander skill out of the chair, and refuses pairs tipping a far-apart gap past the limit the other way, released 2026-12-04; v1.7b (the author's number): a commander leaving the chair after Auto Shuffle turns all talk back on and unlocks the teams until both chairs are taken again, held bodies let go after 2 minutes with nobody on the server, the SUD Queue limit defaulting to 95, released 2026-12-05; v1.8: `!afkq`, and Auto Shuffle only with an even, steady number of players, released 2026-12-06; v1.81 (the author's number): SUD Queue messages for passed-over players, the waiting pick and an unlock mid-search, a 3 s ready room key grace after placement, "the ready room key (default F4)" in player texts, Skill Requirement held/left log lines, the full !mycomm / !comm list in the console, the ready labels moved from Improved Tooltips, Auto Shuffle only with at least 12 players, `!noshuffle` any time before the shuffle, released 2026-12-06; v1.81a: no AFK warnings, moves or kicks in passworded and Thunderdome games, and Spectator On Connect off with a password, the SUD Queue's early `!okq`, 20 s timeout and backup ask, released 2026-12-07; v1.81b: the takeover spectator view fix, green action lines and on-screen headings in the SUD Queue, Ready / Unready on the scoreboard, released 2026-12-07). Tag
+Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, released inside v1.62; v1.62 (the author's number): the Player Menu, released 2026-11-30; v1.63 (the author's number): whoever joins the SUD Queue during a gap is ready, F4 readies those queued before, released 2026-12-02; v1.7: Auto Shuffle, and all talk on at the move to the ready room, released 2026-12-03; v1.7a: the SUD Queue counts the nominated commander at commander skill out of the chair, and refuses pairs tipping a far-apart gap past the limit the other way, released 2026-12-04; v1.7b (the author's number): a commander leaving the chair after Auto Shuffle turns all talk back on and unlocks the teams until both chairs are taken again, held bodies let go after 2 minutes with nobody on the server, the SUD Queue limit defaulting to 95, released 2026-12-05; v1.8: `!afkq`, and Auto Shuffle only with an even, steady number of players, released 2026-12-06; v1.81 (the author's number): SUD Queue messages for passed-over players, the waiting pick and an unlock mid-search, a 3 s ready room key grace after placement, "the ready room key (default F4)" in player texts, Skill Requirement held/left log lines, the full !mycomm / !comm list in the console, the ready labels moved from Improved Tooltips, Auto Shuffle only with at least 12 players, `!noshuffle` any time before the shuffle, released 2026-12-06; v1.81a: no AFK warnings, moves or kicks in passworded and Thunderdome games, and Spectator On Connect off with a password, the SUD Queue's early `!okq`, 20 s timeout and backup ask, released 2026-12-07; v1.81b: the takeover spectator view fix, green action lines and on-screen headings in the SUD Queue, Ready / Unready on the scoreboard, released 2026-12-07; v1.82: `!afkq` and the ready room key to spectator, the SUD Queue's 25 s search with a status line, pairs at 1v1 to 7v7, not released yet). Tag
 `vX.Y` (annotated, `"vX.Y - Workshop release"`) only after the author says the Workshop publish
 is live.

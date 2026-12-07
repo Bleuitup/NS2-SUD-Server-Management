@@ -46,6 +46,13 @@
 --     joining that team the usual way also gives them their own body first. A commander is
 --     refused (leave the chair first). A dead player is just moved to the ready room, the game
 --     keeping their resources. No limit on how often. AfkEnabled (true) is its off switch.
+--   * v1.82 (author 2026-12-07: "In general it's a good thing if we get rid of the readyroom in most
+--     cases except pregame"): !afkq sends the player straight to spectator, not the ready room (the
+--     ready room only if the game refuses the spectator move). And the ready room key (F4, or
+--     "readyroom" typed) on a team during a round does the same as !afkq: the body is held as
+--     "[AFK] Name" and the player spectates. A dead player or a commander just goes to spectator,
+--     with nothing held. Before the round, and on Thunderdome (where the game refuses the key),
+--     F4 works as usual. AfkEnabled false leaves F4 alone too.
 --
 -- Left out of the port: NSL's referee list command and its bot-controller and virtual-move hooks,
 -- which build 345 no longer needs (a placeholder has no bot attached, so vanilla gives it an empty
@@ -810,10 +817,22 @@ local function Tell(client, key, ...)
     SSM.Notify(client, SSM.Text(SSM.LanguageOf(client), key, ...))
 end
 
--- Holds the body as "[AFK] Name" and moves the person to the ready room. The person gets a stand-in
--- on their team first, a dead player of that team, which the game's own forced move to the ready
--- room then replaces: that move does what F4 does (spawn spot, the lifeform shown there, the round
--- report's exit time, the client's team). Returns true on success.
+-- Moves a player off their team to spectator (v1.82), forced, as Spectator On Connect does; to
+-- the ready room if the game refuses that. Returns success and the new player.
+local function ToSpectator(gamerules, player)
+    local ok, success, newPlayer = pcall(gamerules.JoinTeam, gamerules, player, kSpectatorIndex, true)
+    if ok and success then
+        return true, newPlayer
+    end
+    Log("spectator move refused (" .. tostring(success) .. "), using the ready room")
+    ok, success, newPlayer = pcall(gamerules.JoinTeam, gamerules, player, kTeamReadyRoom, true)
+    return ok and success, newPlayer
+end
+
+-- Holds the body as "[AFK] Name" and moves the person to spectator (v1.82; the ready room before).
+-- The person gets a stand-in on their team first, a dead player of that team, which the game's own
+-- forced move then replaces: that move does what leaving a team does (the round report's exit
+-- time, the client's team). Returns true on success.
 local function GoAfk(gamerules, client, player)
 
     local id, name, teamNumber = client:GetUserId(), player:GetName(), player:GetTeamNumber()
@@ -856,7 +875,7 @@ local function GoAfk(gamerules, client, player)
     Held[id] = { client = newclient, name = name, team = teamNumber, at = Shared.GetTime(true), tag = kAfkTag }
 
     internalMove = true
-    local ok, success = pcall(gamerules.JoinTeam, gamerules, stand, kTeamReadyRoom, true)
+    local ok, success = pcall(ToSpectator, gamerules, stand)
     internalMove = false
     if ok and success then
         Afk[id] = true
@@ -865,13 +884,41 @@ local function GoAfk(gamerules, client, player)
     end
 
     -- Undo: the person goes back into the body, as if they had joined the team.
-    Log("could not move " .. name .. " to the ready room: " .. tostring(success))
+    Log("could not move " .. name .. " off the team: " .. tostring(success))
     local now = client:GetControllingPlayer()
     if not (Held[id] and now and pcall(PutIntoBody, client, id, now)) then
         Log("could not put " .. name .. " back into their body")
     end
     return false
 
+end
+
+-- A living player on a team goes AFK (their body held), a dead one just spectates. doneKey: what
+-- the player is told. Returns success and the player they control now.
+local function LeaveTeam(gamerules, client, player, doneKey)
+    local id, teamNumber = client:GetUserId(), player:GetTeamNumber()
+
+    -- Dead: nothing to hold, just spectator. The game keeps their resources for that team.
+    if IsDead(player) then
+        local ok, success, newPlayer = pcall(ToSpectator, gamerules, player)
+        if not ok then
+            Log("error moving a dead player off the team: " .. tostring(success))
+        end
+        Tell(client, ok and success and "afk_dead" or "afk_failed")
+        return ok and success, newPlayer
+    end
+
+    local ok, result = pcall(GoAfk, gamerules, client, player)
+    if not ok then
+        Log("error at !afkq: " .. tostring(result))
+    end
+    if ok and result then
+        SayAll(string.format("%s went AFK. Join the %s to take their place.", Held[id].name, kTeamNames[teamNumber]))
+        Tell(client, doneKey)
+        return true, client:GetControllingPlayer()
+    end
+    Tell(client, "afk_failed")
+    return false
 end
 
 local function OnAfk(client)
@@ -919,31 +966,81 @@ local function OnAfk(client)
         return
     end
 
-    -- Dead: nothing to hold, just the ready room. The game keeps their resources for that team.
-    if IsDead(player) then
-        local ok, success = pcall(gamerules.JoinTeam, gamerules, player, kTeamReadyRoom)
-        if not ok then
-            Log("error moving a dead player to the ready room: " .. tostring(success))
-        end
-        Tell(client, ok and success and "afk_dead" or "afk_failed")
-        return
-    end
-
-    local ok, result = pcall(GoAfk, gamerules, client, player)
-    if not ok then
-        Log("error at !afkq: " .. tostring(result))
-    end
-    if ok and result then
-        SayAll(string.format("%s went AFK. Join the %s to take their place.", Held[id].name, kTeamNames[teamNumber]))
-        Tell(client, "afk_done")
-    else
-        Tell(client, "afk_failed")
-    end
+    LeaveTeam(gamerules, client, player, "afk_done")
 
 end
 
 SSM.AddChatCommand("afkq", OnAfk)
 SSM.ListCommand("!afkq", "cmd_afkq")
+
+-- The ready room key on a team (v1.82) ------------------------------------------------------------
+
+-- F4 runs the game's "rr" console command (so does "readyroom" typed by hand), whose handler in
+-- NS2ConsoleCommands_Server.lua is private and moves the player with an unforced JoinTeam. Other
+-- unforced moves to the ready room (round end, sv_rrall, Shine's shuffle) must stay as they are, so
+-- the move counts as the key only when that file is on the call stack. Its only other unforced
+-- ready room move is a cheats-only debug command.
+local function FromReadyRoomKey()
+    if not (debug and debug.getinfo) then
+        return false
+    end
+    for level = 3, 30 do
+        local info = debug.getinfo(level, "S")
+        if not info then
+            return false
+        end
+        if type(info.source) == "string" and info.source:find("NS2ConsoleCommands_Server.lua", 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+-- [client] = time they left a team with the key: the SUD Queue's own F4 hook, which may run after
+-- the game's, then sees a spectator pressing F4 and must not queue them (author: "No, just
+-- spectator").
+local leftByKey = {}
+function SSM.SavedPlayers_LeftByKey(client, window)
+    local at = client and leftByKey[client]
+    return at ~= nil and Shared.GetTime() - at <= (window or 0.1)
+end
+Event.Hook("ClientDisconnect", function(client)
+    leftByKey[client] = nil
+end)
+
+-- Returns whether this file handled it, then JoinTeam's results.
+local function OnReadyRoomKey(gamerules, client, player)
+    if Held[client:GetUserId()] then
+        -- A body of theirs is already held (on the other team): the key works as usual.
+        return false
+    end
+    leftByKey[client] = Shared.GetTime()
+    if player:isa("Commander") then
+        -- Nothing to hold for a commander: they just spectate.
+        local success, newPlayer = ToSpectator(gamerules, player)
+        return true, success, newPlayer
+    end
+    local success, newPlayer = LeaveTeam(gamerules, client, player, "afk_done_key")
+    return true, success, newPlayer
+end
+
+local oldJoinTeamKey
+oldJoinTeamKey = Class_ReplaceMethod("NS2Gamerules", "JoinTeam", function(self, player, newTeamNumber, force, ...)
+    if newTeamNumber == kTeamReadyRoom and not force and not internalMove and player
+        and settings.Enabled and settings.AfkEnabled then
+        local team = player:GetTeamNumber()
+        local client = (team == kTeam1Index or team == kTeam2Index) and GetHumanClient(player)
+        if client and self:GetGameStarted() and FromReadyRoomKey() then
+            local ok, handled, success, newPlayer = pcall(OnReadyRoomKey, self, client, player)
+            if not ok then
+                Log("error at the ready room key: " .. tostring(handled))
+            elseif handled then
+                return success, newPlayer
+            end
+        end
+    end
+    return oldJoinTeamKey(self, player, newTeamNumber, force, ...)
+end)
 
 -- Round reset: remove any saved players still waiting ---------------------------------------------
 

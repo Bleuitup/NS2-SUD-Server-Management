@@ -249,8 +249,8 @@ teammate they had been following.
 
 ### Going AFK: `!afkq` (v1.8)
 
-- A living player on Marines or Aliens types `!afkq` during a round: they go to the ready room
-  and their body stays in the game as `[AFK] Name`, held exactly like a disconnected player's
+- A living player on Marines or Aliens types `!afkq` during a round: they become a spectator
+  (v1.82; the ready room before) and their body stays in the game as `[AFK] Name`, held exactly like a disconnected player's
   (gear, resources, slot; killable; let go if it dies, at round reset, or with nobody on the
   server for 2 minutes). Everyone is told which team to join to take their place. No pause.
 - Anyone who joins that team takes the body over, and `sud_swap` works on it, as above.
@@ -258,9 +258,13 @@ teammate they had been following.
   it, even with the teams locked. Joining that team the usual way also gives them their own body
   first. If it is gone they are told to join as usual. Disconnecting and reconnecting while it is
   held also puts them straight back in.
-- A commander is refused (leave the chair or hive first). A dead player is just moved to the
-  ready room; the game keeps their resources for when they rejoin that team. No limit on how
-  often.
+- A commander is refused (leave the chair or hive first). A dead player just becomes a spectator
+  (v1.82); the game keeps their resources for when they rejoin that team. No limit on how often.
+- **The ready room key (F4) does the same** (v1.82): pressed on Marines or Aliens during a round,
+  a living player's body is held as `[AFK]` and they spectate; a dead player or a commander just
+  spectates. They are not put in the SUD Queue. Before the round, and for moves to the ready room
+  that do not come from the key (round end, admins, shuffles), nothing changes. Off with
+  `AfkEnabled` or `Enabled`.
 
 ### Server settings
 
@@ -274,7 +278,7 @@ teammate they had been following.
 
 ## Join pool
 
-During a live 6v6 or 7v7 round, players waiting to get in no longer need an admin to pair them.
+During a live round with locked teams, players waiting to get in no longer need an admin to pair them.
 
 - **`!joinq`** (spectators and the ready room, live rounds only) puts a player in the join pool.
   The scoreboard shows them as `SUD Queue`. While they are asked to ready (a pair offer, or a
@@ -287,7 +291,7 @@ During a live 6v6 or 7v7 round, players waiting to get in no longer need an admi
   spectators who are not in the pool get a private line: "Want to play? Press the ready room key
   (default F4) or type !joinq to join the SUD Queue and wait for a place." Mid-round the only new spectators are people who just
   connected and may be away from the keyboard, hence the repeat. Only while the pool could place
-  someone (locked, even 6v6 or 7v7, nobody held).
+  someone (locked, even teams at a size in `TeamSizes`, nobody held).
 - Players see it as the **SUD Queue** in chat (since v1.5) and on the scoreboard, in all three
   languages; "join pool" is only this document's and the code's name for it. From v1.81 the chat says "the ready room key (default F4)",
   since players can bind it to another key.
@@ -316,11 +320,13 @@ During a live 6v6 or 7v7 round, players waiting to get in no longer need an admi
 - Whoever does not type `!readyq` in time leaves the pool; whoever did stays and can be paired again.
 - The command is `!readyq`, not `!ready`, so it never mixes with Shine's tournament mode ready-up
   (v1.3c: on the live 8v8, the pool's `!ready` did not get through).
-- Pairs are only made at even 6v6 and 7v7 with no disconnected body on a team. At other sizes
+- Pairs are only made with even teams at the sizes in `TeamSizes` (1v1 to 7v7 from v1.82, so it
+  can be tested with few players; 6v6 and 7v7 before) and no disconnected body on a team. At other sizes
   `!joinq` and F4 still queue the player, who is told they will be asked when a place opens up
   (v1.61a). Every queue join is in the server log.
 - **Uneven teams are filled** (v1.61a): see below.
-- The pool empties when the round ends. Players in it are not kicked by Shine's AFK kick while they
+- The pool empties when the round ends. A round reset empties it too, and from v1.82 tells those
+  in it so. Players in it are not kicked by Shine's AFK kick while they
   wait; the 30-second `!readyq` deadline catches anyone who walked away.
 - It is on by default. **`sud_joinpool off`** / **`on`** in the console switches it for the rest of
   the round; the next round starts on again. The server console and every Shine admin (anyone in
@@ -328,23 +334,35 @@ During a live 6v6 or 7v7 round, players waiting to get in no longer need an admi
 
 ### Uneven teams
 
-From v1.81b the requests to act also show as a short heading in big magenta text in the middle of
-the screen for about 5 seconds, besides the green chat line: the ready ask, the backup ask, a pair
-offer, the pick's "waiting for an admin's `!okq`" and the admins' "type `!okq`".
+From v1.81b the requests to act also show as a short heading in the middle of the screen for about
+5 seconds, besides the green chat line: the ready ask, the backup ask, a pair offer, the pick's
+"waiting for an admin's `!okq`" and the admins' "type `!okq`". From v1.82 the heading is green, in
+the game's large marine font without an outline; the pick's own "waiting" heading is magenta (it is
+status), and the admins' heading has a magenta line under it with the team averages after joining
+("After joining: Marines 1050 vs Aliens 1000 (+50 Marines)").
+
+From v1.82 everyone sees the search's status in magenta on a dark box under the top bar of the
+screen: "SUD Queue - Finding a Replacement in 25s" counting down, "SUD Queue - All specs are
+ready", "SUD Queue - Waiting for an admin's !okq" or "SUD Queue - Still looking for a
+replacement". It goes when no fill is running. While players are asked to ready, the scoreboard's
+`SUD Queue - Ready` is green and `SUD Queue - Unready` dark orange.
 
 New in v1.61a. When one team has been short of players for more than 5 seconds, at any sizes and
 whether someone crashed or left:
 
 - Everyone is told the teams are uneven and the server is working on it, players in the pool are
-  asked to type `!readyq` or press F4 within 20 seconds, and admins are told they will have to
-  approve.
+  asked to type `!readyq` or press F4, and admins are told that they will be asked to approve once
+  the search ends.
 - **Players outside the pool** (v1.81b): spectators and the ready room are asked to press F4 or
   type `!joinq` as soon as the fill starts, also when the pool already has ready players (the
   best match may not have queued yet), the first time with an on-screen heading.
-- **The 20 seconds only run while someone outside the pool could still join it** (v1.81b): once
-  everyone on the bench is queued (not counting players held by the skill requirement or whose
-  own body is held), the pick is shown at once. Admins are told when the wait starts ("the pick
-  is shown in 20 seconds") and again 5 seconds before it ends.
+- **A 25-second search** (v1.82; `UnevenSearchSeconds`): the pick is only shown, and `!okq` only
+  works, 25 seconds after the fill is announced, so the best match has time to queue. It ends
+  early only when everyone who could join is queued **and** ready (not counting players held by
+  the skill requirement or whose own body is held): the status shows "All specs are ready" for
+  2 seconds (`UnevenAllReadySeconds`), then the pick. A newcomer to the bench during those 2
+  seconds cancels it. (v1.81b waited 20 seconds only while someone outside the pool could still
+  join, and showed the pick at once otherwise.)
 - From v1.63, whoever joins the pool once the teams are seen uneven (the first 5 seconds
   included), with F4 or `!joinq`, counts as ready at once: they joined to fill the gap. Players
   already queued before still have to say so; for them F4 is the same as `!readyq`, as a spectator
@@ -357,9 +375,10 @@ whether someone crashed or left:
   shown, it is shown again and needs another `!okq`. No answer leaves the place open; the line
   repeats every 30 seconds. From v1.81 the pick is also told every 30 seconds that they are still
   waiting for an admin.
-- **`!okq` before the pick** (v1.81a): an admin's `!okq` while a team is short but nobody is picked
-  yet is kept, and the next pick joins with it, whoever it is. It is forgotten when the teams are
-  even again, the teams are unlocked or the game is paused.
+- **`!okq` before the pick** (v1.82): refused, with the seconds left in the search. (v1.81a kept
+  it and let the next pick in with it.)
+- **The pick cannot approve themselves** (v1.82): their `!okq` is refused, other admins are asked,
+  and if the pick is the only admin online the no-admin rules below apply.
 - **No answer in 20 seconds** (v1.81a): the pick joins on their own, if the difference after
   joining is within `MaxDifference` (95) and they would not take over a disconnected player's
   body. Bodies left with `!afkq` can be taken this way. Past the limit, or into a `[D/C]` body,
@@ -373,7 +392,7 @@ whether someone crashed or left:
   shown.
 - A disconnected player's body counts as the missing player. The admins' line says whose body the
   joiner would take over and what it is. If the owner comes back first, nothing happens.
-- **No admin online:** the pick joins without approval, but nobody takes over a body that way.
+- **No admin online** (or only the pick, v1.82): the pick joins without approval, but nobody takes over a body that way.
 - One player at a time. The others stay in the pool, and stay ready while the team is still short.
 - With the pool empty or nobody ready, admins are told once and spectators and the ready room are
   asked to press F4 or type `!joinq` every 30 seconds. Not being ready drops nobody from the pool.
@@ -397,13 +416,14 @@ whether someone crashed or left:
 | `MaxDifference` | `95` | largest team-average difference a pair may leave (75 until v1.7b; a server file that already has a value keeps it) |
 | `ReadySeconds` | `30` | time the pair has to type `!readyq` |
 | `OfferDelaySeconds` | `30` | no pair is offered before this many seconds into the round, so the best pair of everyone who asked is picked, not the first two |
-| `TeamSizes` | `[6, 7]` | team sizes (per team, both equal) the pool runs at |
+| `TeamSizes` | `[1, 2, 3, 4, 5, 6, 7]` | team sizes (per team, both equal) pairs are made at (`[6, 7]` until v1.82; a server file that already has a value keeps it) |
 | `F4JoinsQueue` | `true` | `false`: F4 always works as usual (the spectator reminder then only mentions `!joinq`) |
 | `SpectatorHintStartSeconds` | `30` | seconds into a live round before the first spectator reminder |
 | `SpectatorHintEverySeconds` | `60` | seconds between reminders; `0` switches them off |
 | `UnevenFill` | `true` | `false`: uneven teams are left alone |
 | `UnevenDelaySeconds` | `5` | how long teams must be uneven before the pool acts |
-| `UnevenReadySeconds` | `20` | time to type `!readyq` before a player is picked |
+| `UnevenSearchSeconds` | `25` | length of the search before the pick is shown and `!okq` works (v1.82; replaces `UnevenReadySeconds`, which is ignored) |
+| `UnevenAllReadySeconds` | `2` | how long "All specs are ready" shows before the pick when the search ends early (v1.82) |
 | `UnevenRepeatSeconds` | `30` | how often the admins' line and the calls for players repeat |
 | `UnevenAutoSeconds` | `20` | with no `!okq` in this many seconds, the pick joins on their own if the difference after is within `MaxDifference` and they take over no `[D/C]` body; `0`: always wait for an admin (v1.81a) |
 

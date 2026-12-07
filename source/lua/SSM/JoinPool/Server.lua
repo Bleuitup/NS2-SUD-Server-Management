@@ -9,7 +9,8 @@
 -- Rules (the author's picks, 2026-11-21):
 --   * Only during a live round (state Started): typing !joinq and then !readyq shows the player is
 --     actually there. The pool is cleared when the round ends or resets.
---   * Only when the teams are exactly 6v6 or 7v7 (TeamSizes). Uneven teams are left alone: they
+--   * Only when the teams are the same size, one of TeamSizes (6v6 or 7v7; 1v1 to 7v7 since
+--     v1.82). Uneven teams are left alone: they
 --     usually mean someone crashed, and Saved Players then holds their body, which a joiner would
 --     take over. Any held body (or bot) on a team pauses the pool the same way.
 --   * Team averages: fielders at their field skill for that team, the commander at their
@@ -73,6 +74,18 @@
 --     UnevenAutoSeconds (20) after the pick was shown, they join on their own if the gap after is
 --     within MaxDifference and they take over no [D/C] body; each showing of the pick asks the
 --     unready queue for a backup; the pick readying again is told they are the pick.
+--   * v1.82 (author, 2026-12-07, after the Tram tests on the 8v8): the search for a replacement
+--     runs UnevenSearchSeconds (25) from the moment it is announced, shown to everyone as a
+--     countdown under the top of the HUD ("SUD Queue - Finding a Replacement in 18s"). The pick and
+--     !okq only come once it is over ("Waiting 25 seconds to find an optimal match is a good and
+--     reasonable price to pay for a balanced game"); an !okq before then is refused with the time
+--     left (the v1.81a early !okq is gone). It ends early only when everyone who could join is in
+--     the SUD Queue and ready: "SUD Queue - All specs are ready" shows for UnevenAllReadySeconds
+--     (2) first, so players see it was sped up. The pick cannot approve themselves; with no other
+--     admin online they count as no admin. The admins' !okq heading has the team averages after
+--     joining under it. A round reset tells queued players the SUD Queue was cleared. Pairs run at
+--     every size from 1v1 to 7v7 (author: "we never actually play 4v4, I need this to work in these
+--     sizes so that we can test").
 
 local kConfigFile = "SSM_JoinPool.json"
 local kDefaultConfig = {
@@ -84,19 +97,26 @@ local kDefaultConfig = {
     -- No pair is offered before this many seconds into the round, so the first two to type !joinq
     -- do not get in just for being first; the best pair of everyone who asked is picked then.
     OfferDelaySeconds = 30,
-    TeamSizes = { 6, 7 },
+    -- Pairs run at these sizes (v1.82: 1 to 7, for tests with few players; 6 and 7 before). A
+    -- server's existing file keeps its own list.
+    TeamSizes = { 1, 2, 3, 4, 5, 6, 7 },
     -- A spectator's F4 joins the pool when !joinq would (false: F4 always works as usual).
     F4JoinsQueue = true,
     -- Spectators not in the pool are told how to join it this many seconds into a live round,
     -- then every SpectatorHintEverySeconds (0: never).
     SpectatorHintStartSeconds = 30,
     SpectatorHintEverySeconds = 60,
-    -- Uneven teams (v1.61a): fill the short team, after this many seconds, with this long to type
-    -- !readyq; the admins' line and the calls for players repeat this often.
+    -- Uneven teams (v1.61a): fill the short team after this many seconds; the admins' line and the
+    -- calls for players repeat this often.
     UnevenFill = true,
     UnevenDelaySeconds = 5,
-    UnevenReadySeconds = 20,
     UnevenRepeatSeconds = 30,
+    -- v1.82: the search for a replacement lasts this long before the pick is shown (it replaces
+    -- UnevenReadySeconds, 20, which a server's existing file may still have and which is ignored).
+    -- It ends early when everyone who could join is queued and ready, after showing that for
+    -- UnevenAllReadySeconds.
+    UnevenSearchSeconds = 25,
+    UnevenAllReadySeconds = 2,
     -- v1.81a: with admins online and no !okq, the pick joins on their own after this many seconds,
     -- if the gap after is within MaxDifference and they take over no [D/C] body (0: never).
     UnevenAutoSeconds = 20
@@ -149,7 +169,7 @@ local roundStartedAt = nil   -- Shared.GetTime() when the current round went liv
 local nextHintAt = nil       -- when the spectator hint is next due this round
 local Uneven = nil           -- the fill of a short team in progress: short, ready, asked, shown...
 local unevenSince, unevenShort, unknownSince = nil, nil, nil
-local earlyOk = nil         -- v1.81a: an admin's !okq before there was a pick: { name, short }
+local lastStatusText, lastStatusAt = nil, -math.huge   -- the status line last sent (v1.82)
 
 -- Still inside the round-start wait (OfferDelaySeconds): seconds left, or nil.
 local function OfferWaitLeft()
@@ -231,9 +251,19 @@ local function SayAction(client, key, ...)
     SSM.NotifyAction(client, SSM.Text(SSM.LanguageOf(client), key, ...))
 end
 
+-- v1.82 (author 2026-12-07): headings are green, as action requests; `status` ones (the pick
+-- waiting for an !okq) are magenta. `sub`: a smaller magenta line under it (the admins' elo line).
+local function SendHeading(client, text, sub, status)
+    Server.SendNetworkMessage(client, "SSM_Heading",
+        { text = text:sub(1, 255), sub = (sub or ""):sub(1, 255), status = status == true }, true)
+end
+
 local function Heading(client, key, ...)
-    local text = SSM.Text(SSM.LanguageOf(client), key, ...)
-    Server.SendNetworkMessage(client, "SSM_Heading", { text = text:sub(1, 255) }, true)
+    SendHeading(client, SSM.Text(SSM.LanguageOf(client), key, ...))
+end
+
+local function StatusHeading(client, key, ...)
+    SendHeading(client, SSM.Text(SSM.LanguageOf(client), key, ...), nil, true)
 end
 
 -- One line to every connected player in their own language, except the ones in `skip`.
@@ -711,7 +741,6 @@ local function ClearPool(notifyKey)
     end
     Pool = {}
     Uneven, unevenSince, unknownSince = nil, nil, nil
-    earlyOk = nil
     ClearProposal()
     poolChanged = true
 end
@@ -826,11 +855,15 @@ local function FindBestSingle(marines, aliens, short)
         if Uneven.ready[candidate.steamId] then
             anyReady = true
             if CanSeatOne(candidate, body) then
-                local after = Gap(marines, aliens, short == kTeam1Index and candidate.marine or nil,
-                    short == kTeam2Index and candidate.alien or nil)
+                local marineAdd = short == kTeam1Index and candidate.marine or nil
+                local alienAdd = short == kTeam2Index and candidate.alien or nil
+                local after = Gap(marines, aliens, marineAdd, alienAdd)
                 if not best or math.abs(after) < math.abs(best.after) - 1e-9 then
                     best = { steamId = candidate.steamId, client = candidate.client, player = candidate.player,
-                        name = candidate.player:GetName(), after = after, body = body }
+                        name = candidate.player:GetName(), after = after, body = body,
+                        -- The team averages after joining (v1.82: shown under the admins' heading).
+                        marineAverage = (marines.total + (marineAdd or 0)) / (marines.size + (marineAdd and 1 or 0)),
+                        alienAverage = (aliens.total + (alienAdd or 0)) / (aliens.size + (alienAdd and 1 or 0)) }
                 end
             end
         end
@@ -864,7 +897,11 @@ local function TellPick(best, marines, aliens, short, admins)
             SSM.NotifyAction(client, SSM.Text(language, "joinpool_uneven_pick_body", best.body.name, best.body.class), true)
         end
         SSM.NotifyAction(client, SSM.Text(language, "joinpool_uneven_pick_okq"), true)
-        Heading(client, "joinpool_heading_okq", best.name, TeamName(language, short))
+        SendHeading(client, SSM.Text(language, "joinpool_heading_okq", best.name, TeamName(language, short)),
+            SSM.Text(language, "joinpool_heading_okq_elo",
+                TeamName(language, kTeam1Index), math.floor(best.marineAverage + 0.5),
+                TeamName(language, kTeam2Index), math.floor(best.alienAverage + 0.5),
+                FormatGap(language, best.after)))
     end
 end
 
@@ -912,7 +949,7 @@ local function ShowPick(best, marines, aliens, short, admins, now)
     Uneven.nextRepeat = now + Config.UnevenRepeatSeconds
     TellPick(best, marines, aliens, short, admins)
     local team = TeamName(SSM.LanguageOf(best.client), short)
-    Heading(best.client, "joinpool_heading_pick", team)
+    StatusHeading(best.client, "joinpool_heading_pick", team)
     if not old or old.steamId ~= best.steamId then
         Uneven.pickedAt = now
         SayAction(best.client, "joinpool_uneven_pick_you", team)
@@ -982,15 +1019,13 @@ local function AskQueue(short, now, again)
             local client = FindClient(id)
             if client then
                 local team = TeamName(SSM.LanguageOf(client), short)
-                Uneven.askedAt = Uneven.askedAt or now
                 if not Uneven.asked[id] and JoinedForGap(entry) then
                     Uneven.asked[id], Uneven.ready[id] = true, true
                     Say(client, "joinpool_uneven_auto_ready", team)
                     Log(NameOf(client) .. " is ready for the gap (joined the pool after the teams went uneven)")
                 else
                     Uneven.asked[id] = true
-                    SayAction(client, Config.F4JoinsQueue == true and "joinpool_uneven_ready" or "joinpool_uneven_ready_no_f4",
-                        team, Config.UnevenReadySeconds)
+                    SayAction(client, Config.F4JoinsQueue == true and "joinpool_uneven_ready" or "joinpool_uneven_ready_no_f4", team)
                     Heading(client, Config.F4JoinsQueue == true and "joinpool_heading_ready" or "joinpool_heading_ready_no_f4", team)
                     Flash(client)
                 end
@@ -1046,23 +1081,30 @@ local function TellOutsiders(short)
     end)
 end
 
--- Admins hear when the pick comes (v1.81b, author 2026-12-07: they had no way to know): once when
--- the wait starts, and again kSoonSeconds before it ends.
-local kSoonSeconds = 5
-local function TellAdminsWait(admins, left)
-    local seconds = math.max(1, math.ceil(left - 1e-9))
-    if not Uneven.toldWait then
-        Uneven.toldWait = true
-        Uneven.toldSoon = left <= kSoonSeconds
-        for _, client in ipairs(admins) do
-            Say(client, "joinpool_uneven_admin_wait", seconds)
-        end
-    elseif not Uneven.toldSoon and left <= kSoonSeconds then
-        Uneven.toldSoon = true
-        for _, client in ipairs(admins) do
-            Say(client, "joinpool_uneven_admin_soon", seconds)
+-- Everyone who could join is queued and ready (v1.82, author 2026-12-07: "When every possible
+-- joiner is already queued AND READY, show it early"): nobody outside the SUD Queue could still
+-- join it, and everyone in it is ready.
+local function EveryoneReady()
+    if #Pool == 0 or AnyOutsider() then
+        return false
+    end
+    for _, entry in ipairs(Pool) do
+        if not Uneven.ready[entry.steamId] then
+            return false
         end
     end
+    return true
+end
+
+-- The admins who may approve this pick: not the pick themselves (v1.82).
+local function ApproversFor(admins, best)
+    local list = {}
+    for _, client in ipairs(admins) do
+        if SteamIdOf(client) ~= best.steamId then
+            list[#list + 1] = client
+        end
+    end
+    return list
 end
 
 -- Nobody to pick: admins are told once, the bench is asked to queue, at most every repeat.
@@ -1083,7 +1125,6 @@ end
 local function StopUneven(tellQueue)
     local old = Uneven
     Uneven, unevenSince, unknownSince = nil, nil, nil
-    earlyOk = nil
     if not old then
         return
     end
@@ -1111,12 +1152,14 @@ local function StartUneven(short, now)
     end
 end
 
-local function Announce(marines, aliens, short, admins)
+-- The search (v1.82) starts here: UnevenSearchSeconds until the pick is shown.
+local function Announce(marines, aliens, short, admins, now)
+    Uneven.searchEndsAt = now + Config.UnevenSearchSeconds
     SayToEveryone(nil, "joinpool_uneven_public", function(language)
         return marines.size, aliens.size, TeamName(language, short)
     end)
     for _, client in ipairs(admins) do
-        Say(client, "joinpool_uneven_admin")
+        Say(client, "joinpool_uneven_admin", Config.UnevenSearchSeconds)
     end
     Log(string.format("uneven %dv%d, filling %s", marines.size, aliens.size, TeamName("en", short)))
 end
@@ -1177,14 +1220,12 @@ local function EvaluateUneven(now)
     end
     if not Uneven.announced then
         Uneven.announced = true
-        Announce(marines, aliens, short, admins)
+        Announce(marines, aliens, short, admins, now)
     end
 
     AskQueue(short, now, false)
     if #Pool == 0 then
-        -- The next player to queue gets the whole wait.
-        Uneven.askedAt, Uneven.shown = nil, nil
-        Uneven.toldWait, Uneven.toldSoon = nil, nil
+        Uneven.shown, Uneven.allReadyAt = nil, nil
         AskBench(short, admins, "joinpool_uneven_none", now)
         return
     end
@@ -1197,16 +1238,23 @@ local function EvaluateUneven(now)
             TellOutsiders(short)
         end
     end
-    if not Uneven.askedAt then
-        return
-    end
-    -- The wait (UnevenReadySeconds) only runs while someone outside the SUD Queue could still join
-    -- it (v1.81b, author 2026-12-07: "if all available specs are in the queue already then just
-    -- show it earlier").
-    local left = Config.UnevenReadySeconds - (now - Uneven.askedAt)
-    if left > 0 and AnyOutsider() then
-        TellAdminsWait(admins, left)
-        return
+    -- The search (v1.82): no pick before it is over, unless everyone who could join is queued and
+    -- ready, which shows as "All specs are ready" for UnevenAllReadySeconds first.
+    local left = Uneven.searchEndsAt - now
+    if left > 0 then
+        if not EveryoneReady() then
+            Uneven.allReadyAt = nil
+            return
+        end
+        if not Uneven.allReadyAt then
+            Uneven.allReadyAt = now
+            Log(string.format("everyone who could join is queued and ready: the search ends %d s early", math.ceil(left)))
+        end
+        if now - Uneven.allReadyAt < (tonumber(Config.UnevenAllReadySeconds) or 0) then
+            return
+        end
+        Uneven.searchEndsAt = now
+        Uneven.allReadyAt = nil
     end
 
     local best, anyReady = FindBestSingle(marines, aliens, short)
@@ -1220,13 +1268,10 @@ local function EvaluateUneven(now)
         return
     end
     Uneven.toldAdmins = nil
+    -- The pick cannot approve themselves (v1.82); with no other admin online it is as if none were.
+    admins = ApproversFor(admins, best)
 
-    if earlyOk and earlyOk.short == short then
-        -- An admin's !okq typed before there was a pick (v1.81a): this is the pick it approved.
-        if PlacePick(best, short, earlyOk.name, "approved by " .. earlyOk.name .. " before the pick (early !okq)") then
-            earlyOk = nil
-        end
-    elseif #admins == 0 then
+    if #admins == 0 and not best.body then
         PlacePick(best, short, nil)
     elseif not Uneven.shown or Uneven.shown.steamId ~= best.steamId
         or (Uneven.shown.body and Uneven.shown.body.owner) ~= (best.body and best.body.owner)
@@ -1265,16 +1310,6 @@ local function ReadyForUneven(client, steamId, how)
     return true
 end
 
--- An admin's !okq while a team is short but nobody is picked yet (v1.81a, author 2026-12-07: an
--- !okq typed 11 s into the search was thrown away): kept, and it approves the next pick, whoever
--- it is. Forgotten when the teams are even again or the fill stops (StopUneven).
-local function ApproveEarly(client, short)
-    local name = NameOf(client)
-    earlyOk = { name = name, short = short }
-    Say(client, "joinpool_ok_early", TeamName(SSM.LanguageOf(client), short))
-    Log(string.format("%s typed !okq before a pick for %s: the next pick joins without another", name, TeamName("en", short)))
-end
-
 -- !okq: an admin approves the pick they were shown. Anything that changed since is shown again.
 local function Approve(client)
     if not SSM.IsAdmin(client, "sud_joinpool") then
@@ -1284,8 +1319,16 @@ local function Approve(client)
     Prune()
     local state, marines, aliens, short = ReadSides()
     if not (Uneven and Uneven.shown and state == "uneven" and short == Uneven.short) then
+        -- Before the search is over there is no pick to approve (v1.82, author 2026-12-07: "the
+        -- !okq should only work after 25 seconds have passed"): refused, with the time left.
+        local left
         if state == "uneven" and unevenSince and unevenShort == short then
-            ApproveEarly(client, short)
+            local endsAt = Uneven and Uneven.searchEndsAt
+                or (unevenSince + Config.UnevenDelaySeconds + Config.UnevenSearchSeconds)
+            left = endsAt - Shared.GetTime()
+        end
+        if left and left > 0 then
+            Say(client, "joinpool_ok_wait", math.max(1, math.ceil(left - 1e-9)))
         else
             Say(client, "joinpool_ok_none")
         end
@@ -1294,10 +1337,13 @@ local function Approve(client)
     local best = FindBestSingle(marines, aliens, short)
     if not best then
         Uneven.shown = nil
-        ApproveEarly(client, short)
+        Say(client, "joinpool_ok_none")
+    elseif best.steamId == SteamIdOf(client) then
+        -- The pick cannot approve themselves (v1.82).
+        Say(client, "joinpool_ok_self")
     elseif not SamePick(Uneven.shown, best) then
         Say(client, "joinpool_ok_changed")
-        ShowPick(best, marines, aliens, short, AdminsOnline(), Shared.GetTime())
+        ShowPick(best, marines, aliens, short, ApproversFor(AdminsOnline(), best), Shared.GetTime())
     elseif not PlacePick(best, short, NameOf(client)) then
         Say(client, "joinpool_ok_failed", best.name)
     end
@@ -1337,6 +1383,44 @@ local function Evaluate()
     if pair then
         Offer(pair)
     end
+end
+
+-- The status line (v1.82, author 2026-12-07): everyone sees where the search for a replacement
+-- stands, magenta on a dark box just under the top of the HUD (client part). Returns the string key
+-- and, while counting down, the seconds left; nil when there is nothing to show.
+local function StatusNow(now)
+    if not (Uneven and Uneven.announced and Uneven.searchEndsAt) then
+        return nil
+    end
+    local left = Uneven.searchEndsAt - now
+    if Uneven.allReadyAt and left > 0 then
+        return "joinpool_status_all_ready"
+    end
+    if Uneven.shown then
+        return "joinpool_status_waiting"
+    end
+    if left > 0 then
+        return "joinpool_status_search", left
+    end
+    return "joinpool_status_looking"
+end
+
+-- Sent when it changes, and again every kBroadcastSeconds so players who connect later get it and
+-- the countdown stays in step. The client counts down between messages ("%d" in the text).
+local function BroadcastStatus(now)
+    local key, left = StatusNow(now)
+    local id = key or ""
+    if id == lastStatusText and (id == "" or now - lastStatusAt < kBroadcastSeconds) then
+        return
+    end
+    lastStatusText, lastStatusAt = id, now
+    Server.ForAllPlayers(function(player)
+        local client = Server.GetOwner(player)
+        if SteamIdOf(client) then
+            local text = key and SSM.Text(SSM.LanguageOf(client), key) or ""
+            Server.SendNetworkMessage(client, "SSM_QueueStatus", { text = text:sub(1, 255), seconds = left or 0 }, true)
+        end
+    end)
 end
 
 -- The spectator hint: due SpectatorHintStartSeconds into the round, then every
@@ -1389,6 +1473,7 @@ Event.Hook("UpdateServer", function()
             lastEvaluate = now
             Evaluate()
         end
+        BroadcastStatus(now)
 
         -- Also at once when someone's ready mark changes (v1.81b).
         local encoded = EncodeQueue()
@@ -1414,7 +1499,8 @@ oldResetGame = Class_ReplaceMethod("NS2Gamerules", "ResetGame", function(self, .
     oldResetGame(self, ...)
     offThisRound = false
     onThisRound = false
-    ClearPool(nil)
+    -- A reset mid-round (sh_reset) tells whoever was queued (v1.82: they were dropped silently).
+    ClearPool(#Pool > 0 and "joinpool_reset" or nil)
 end)
 
 -- Commands ----------------------------------------------------------------------------------
@@ -1555,6 +1641,10 @@ local function OnReadyRoomCommand(client)
             return
         end
         local team = player:GetTeamNumber()
+        if SSM.SavedPlayers_LeftByKey and SSM.SavedPlayers_LeftByKey(client, kF4Window) then
+            -- This key press took them off their team to spectate (v1.82, Saved Players): not queued.
+            return
+        end
         if team == kSpectatorIndex then
             -- This hook runs first.
             if F4Applies(player) then

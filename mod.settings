@@ -14,8 +14,8 @@ The scope of this mod is bound to simplify admin workload and ease the experienc
 [*][b]Spectator on connect:[/b] everyone joins as a spectator
 [*][b]Commander match:[/b] the closest commander matchups before a round
 [*][b]Pause:[/b] for Thunderdome and passworded games
-[*][b]Disconnected players:[/b] keep their place in the round, and [b]!afkq[/b] lets you step away and leave your player for someone to take over
-[*][b]SUD Queue:[/b] players waiting to get in are paired up for a 6v6 or 7v7, or fill a team that is short
+[*][b]Disconnected players:[/b] keep their place in the round, and [b]!afkq[/b] or the ready room key lets you step away and leave your player for someone to take over
+[*][b]SUD Queue:[/b] players waiting to get in are paired up when the teams are even, or fill a team that is short
 [*][b]All talk:[/b] between rounds
 [*][b]Team shuffle:[/b] before each round
 [*][b]Skill requirement:[/b] a minimum Hive skill tier to play
@@ -63,17 +63,18 @@ The scope of this mod is bound to simplify admin workload and ease the experienc
 [*]Anyone who joins your team takes your place. Admins and your commander can swap you back in with [b]sud_swap[/b]
 [*]If you were dead, or your player dies while you are away, you get your resources back when you rejoin
 [*]Commanders are only kept in Thunderdome and passworded games
-[*][b]!afkq[/b] during a round sends you to the ready room and leaves your player, marked [AFK], for a teammate to take over. [b]!afkq[/b] again gets you back in. Not for commanders
+[*][b]!afkq[/b] during a round makes you a spectator and leaves your player, marked [AFK], for a teammate to take over. [b]!afkq[/b] again gets you back in. Not for commanders
+[*]The ready room key ([b]F4[/b] by default) on a team during a round does the same as [b]!afkq[/b]. Before the round it works as usual
 [/list]
 
 [h1]SUD Queue[/h1]
 [list]
-[*]During a live 6v6 or 7v7 with locked teams, type [b]!joinq[/b] to wait for a place. As a spectator, the ready room key ([b]F4[/b] by default) does the same. Spectators get a reminder
+[*]During a live round with locked teams, type [b]!joinq[/b] to wait for a place. As a spectator, the ready room key ([b]F4[/b] by default) does the same. Spectators get a reminder
 [*]When two waiting players can join, one per team, keeping the teams' average elo within 95, both are announced and get 30 seconds to type [b]!readyq[/b]. The first pair is picked 30 seconds into the round, so it is not a race. Miss the 30 seconds and you leave the SUD Queue
-[*]When a team is short for 5 seconds, everyone queued gets 20 seconds to type [b]!readyq[/b] or press the ready room key, and everyone else is asked to join the SUD Queue. Once everyone who could join is queued, the wait ends early. Joining once a team is short counts as ready. The closest match joins once an admin types [b]!okq[/b] (an earlier !okq counts), after 20 seconds with no answer if the teams stay within 95, or at once with no admin online, unless it means taking over a disconnected player. Everyone else queued is asked to ready up as the backup
+[*]When a team is short for 5 seconds, a 25 second search starts, counting down at the top of the screen. Everyone queued is asked to type [b]!readyq[/b] or press the ready room key, and everyone else is asked to join the SUD Queue. Joining once a team is short counts as ready. If everyone who could join is queued and ready, the search ends early. Then the closest match joins once an admin types [b]!okq[/b], after 20 seconds with no answer if the teams stay within 95, or at once with no admin online, unless it means taking over a disconnected player. Everyone else queued is asked to ready up as the backup
 [*]For 3 seconds after you are placed, the ready room key does nothing, so a habit press won't take you off the team
-[*]Lines that ask you to do something are green and also show in the middle of your screen. While the SUD Queue is asked to ready, the scoreboard shows who is ready
-[*]Unlocked teams pause the SUD Queue. [b]!exitq[/b] leaves it, [b]!listq[/b] shows who is waiting, and admins can switch it off for the round with [b]sud_joinpool off[/b]. Off on Thunderdome games
+[*]Lines that ask you to do something are green and also show in the middle of your screen. While the SUD Queue is asked to ready, the scoreboard shows who is ready (green) and who is not (orange)
+[*]Unlocked teams pause the SUD Queue. [b]!exitq[/b] leaves it, [b]!listq[/b] shows who is waiting, and admins can switch it off for the round with [b]sud_joinpool off[/b]. A round reset clears it. Off on Thunderdome games
 [/list]
 
 [h1]All talk[/h1]

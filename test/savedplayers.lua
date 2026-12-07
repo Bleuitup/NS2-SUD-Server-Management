@@ -669,8 +669,8 @@ Chat(mia, "!afkq")
 check(SSM.SavedPlayers_IsHeld(31) and miaBody.name == "[AFK] Mia" and miaBody.client.virtual and miaBody.team == 1,
     "the body stays on its team as [AFK] Mia, held by a placeholder")
 check(miaBody.pres == 40 and miaBody.className == "JetpackMarine", "gear and resources stay with the body")
-check(mia.player ~= miaBody and mia.player.team == kTeamReadyRoom and mia.player.name == "Mia" and not mia.spectator,
-    "Mia is in the ready room under her own name")
+check(mia.player ~= miaBody and mia.player.team == kSpectatorIndex and mia.player.name == "Mia" and mia.spectator,
+    "Mia spectates under her own name (v1.82: not the ready room)")
 check(mia.player.score == 7 and mia.player.kills == 2 and mia.player.skill == 1500, "her stats go with her")
 check(Gamerules.clientpres[31] == nil or (Gamerules.clientpres[31][1] or 0) == 0, "no resources saved for her twice")
 check(RowsFor(mia.player) == 1 and RowsFor(miaBody) == 1 and StaleRows() == 0, "one scoreboard entry each")
@@ -707,7 +707,7 @@ Join(ben, 1)
 check(ben.player == miaBody and miaBody.name == "Ben" and not SSM.SavedPlayers_IsHeld(31), "a joiner takes the AFK body over")
 check(SaidToAll("Ben took Mia's place."), "said as a takeover")
 Chat(mia, "!afkq")
-check(ToldLast(mia) == "Your body was taken over or is gone. Join a team as usual." and mia.player.team == kTeamReadyRoom,
+check(ToldLast(mia) == "Your body was taken over or is gone. Join a team as usual." and mia.player.team == kSpectatorIndex,
     "Mia's !afkq then says it is gone")
 
 -- sud_swap finds it by the name shown.
@@ -730,12 +730,12 @@ local watcher2 = Connect(36, "Watch")
 Chat(watcher2, "!afkq")
 check(ToldLast(watcher2) == "Only players on Marines or Aliens can go AFK.", "a spectator who never went AFK is refused")
 
--- Dead: just the ready room.
+-- Dead: just spectator (v1.82; the ready room before).
 kaiBody.alive = false
 kaiBody.pres = 25
 Chat(kai, "!afkq")
-check(kai.player.team == kTeamReadyRoom and not SSM.SavedPlayers_IsHeld(34), "dead: moved to the ready room, nothing held")
-check(ToldLast(kai) == "You were dead, so you are just in the ready room. The game keeps your resources for when you rejoin your team.",
+check(kai.player.team == kSpectatorIndex and not SSM.SavedPlayers_IsHeld(34), "dead: moved to spectator, nothing held")
+check(ToldLast(kai) == "You were dead, so you are just spectating. The game keeps your resources for when you rejoin your team.",
     "and told so")
 Chat(kai, "!afkq")
 check(ToldLast(kai) == "Only players on Marines or Aliens can go AFK.", "nothing to go back to")
@@ -775,6 +775,60 @@ check(ToldLast(kai) == "!afkq is off on this server." and not SSM.SavedPlayers_I
 local helped = false
 for _, line in ipairs(SSM_GetCommandLines("en")) do if line:find("!afkq", 1, true) then helped = true end end
 check(helped, "!afkq is listed in !help")
+
+-- v1.82: the ready room key (F4) on a team during a round does what !afkq does. The game's handler
+-- is private; this stand-in has its shape (a tail call from ReadyRoom, called by the command
+-- handler) and its file name, which is what the mod looks for on the call stack.
+local PressReadyRoomKey = load([[
+local function ReadyRoom(player)
+    return GetGamerules():JoinTeam(player, kTeamReadyRoom)
+end
+local function OnCommandReadyRoom(client)
+    ReadyRoom(client.player)
+end
+return OnCommandReadyRoom
+]], "@lua/NS2ConsoleCommands_Server.lua")()
+
+Files["SSM_SavedPlayers.json"] = nil
+LoadServer()
+Players, Infos, Sent, SUDLog = {}, {}, {}, {}
+Run(1)
+local zoe, max, liv = Connect(41, "Zoe"), Connect(42, "Max"), Connect(43, "Liv")
+Join(zoe, 1) Join(max, 2) Join(liv, 1)
+PressReadyRoomKey(zoe)
+check(zoe.player.team == kTeamReadyRoom and not SSM.SavedPlayers_IsHeld(41), "F4 before the round: the ready room as usual")
+Join(zoe, 1)
+Gamerules.state = kGameState.Started
+local zoeBody = zoe.player
+PressReadyRoomKey(zoe)
+check(SSM.SavedPlayers_IsHeld(41) and zoeBody.name == "[AFK] Zoe" and zoeBody.team == 1, "F4 in a round: the body is held as [AFK] Zoe")
+check(zoe.player.team == kSpectatorIndex and zoe.spectator, "and Zoe spectates")
+check(ToldLast(zoe) == "You left your team with the ready room key, so you are AFK: your body stays in the game for someone to take over. Type !afkq to get back in.",
+    "she is told why and how to come back")
+check(SaidToAll("Zoe went AFK. Join the Marines to take their place."), "everyone is told, as with !afkq")
+check(SSM.SavedPlayers_LeftByKey(zoe), "the SUD Queue's F4 hook is told not to queue her")
+Run(1)
+check(not SSM.SavedPlayers_LeftByKey(zoe), "only for that key press")
+Chat(zoe, "!afkq")
+check(zoe.player == zoeBody and not SSM.SavedPlayers_IsHeld(41), "!afkq puts her back")
+
+Gamerules:JoinTeam(max.player, kTeamReadyRoom)
+check(max.player.team == kTeamReadyRoom and not SSM.SavedPlayers_IsHeld(42), "other unforced ready room moves (round end, sv_rrall) are left alone")
+Join(max, 2)
+max.player.alive = false
+PressReadyRoomKey(max)
+check(max.player.team == kSpectatorIndex and not SSM.SavedPlayers_IsHeld(42), "F4 while dead: spectator, nothing held")
+Join(max, 2)
+max.player.commander = true
+PressReadyRoomKey(max)
+check(max.player.team == kSpectatorIndex and not SSM.SavedPlayers_IsHeld(42), "F4 from the chair: spectator, nothing held")
+
+Files["SSM_SavedPlayers.json"] = { Enabled = true, AfkEnabled = false }
+LoadServer()
+Gamerules.state = kGameState.Started
+Join(max, 2)
+PressReadyRoomKey(max)
+check(max.player.team == kTeamReadyRoom and not SSM.SavedPlayers_IsHeld(42), "AfkEnabled false: F4 as usual")
 
 -- Switched off.
 Files["SSM_SavedPlayers.json"] = { Enabled = false }

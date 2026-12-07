@@ -196,17 +196,21 @@ es.swap_failed = "El intercambio no funcionó. El log del servidor tiene los det
 pt.swap_failed = "A troca não funcionou. O log do servidor tem os detalhes."
 
 -- !afkq (Saved Players, v1.8)
-en.cmd_afkq = "Go to the ready room and leave your body in the game for someone to take over; type it again to get back in"
-es.cmd_afkq = "Ir a la sala de espera y dejar el cuerpo en la partida para que otro tome el lugar; escribirlo de nuevo para volver"
-pt.cmd_afkq = "Ir para a sala de espera e deixar o corpo no jogo para outro assumir; digitar de novo para voltar"
+en.cmd_afkq = "Spectate and leave your body in the game for someone to take over (the ready room key on a team does the same during a round); type it again to get back in"
+es.cmd_afkq = "Pasar a espectador y dejar el cuerpo en la partida para que otro tome el lugar (la tecla de sala de espera en un equipo hace lo mismo durante una partida); escribirlo de nuevo para volver"
+pt.cmd_afkq = "Virar espectador e deixar o corpo no jogo para outro assumir (a tecla da sala de espera num time faz o mesmo durante uma partida); digitar de novo para voltar"
 
 en.afk_done = "You are AFK. Your body stays in the game for someone to take over. Type !afkq again to get back in."
 es.afk_done = "Estado: AFK. El cuerpo queda en la partida para que otro tome el lugar. Escribir !afkq de nuevo para volver."
 pt.afk_done = "Você está AFK. Seu corpo fica no jogo para outro assumir. Digite !afkq de novo para voltar."
 
-en.afk_dead = "You were dead, so you are just in the ready room. The game keeps your resources for when you rejoin your team."
-es.afk_dead = "Sin vida en ese momento: solo pasó a la sala de espera. El juego guarda los recursos para cuando vuelva al equipo."
-pt.afk_dead = "Você estava morto, então só foi para a sala de espera. O jogo guarda seus recursos para quando voltar ao time."
+en.afk_done_key = "You left your team with the ready room key, so you are AFK: your body stays in the game for someone to take over. Type !afkq to get back in."
+es.afk_done_key = "Salió del equipo con la tecla de sala de espera, así que quedó AFK: el cuerpo queda en la partida para que otro tome el lugar. Escribir !afkq para volver."
+pt.afk_done_key = "Você saiu do time com a tecla da sala de espera, então está AFK: seu corpo fica no jogo para outro assumir. Digite !afkq para voltar."
+
+en.afk_dead = "You were dead, so you are just spectating. The game keeps your resources for when you rejoin your team."
+es.afk_dead = "Sin vida en ese momento: solo pasó a espectador. El juego guarda los recursos para cuando vuelva al equipo."
+pt.afk_dead = "Você estava morto, então só virou espectador. O jogo guarda seus recursos para quando voltar ao time."
 
 en.afk_commander = "Leave the command chair or hive first, then type !afkq."
 es.afk_commander = "Primero salir de la silla o de la colmena, y luego escribir !afkq."
@@ -515,17 +519,17 @@ en.joinpool_uneven_public = "Teams are %dv%d. NS2 SUD is working on it: finding 
 es.joinpool_uneven_public = "Los equipos están %dv%d. NS2 SUD está buscando un jugador para %s en la SUD Queue."
 pt.joinpool_uneven_public = "Os times estão %dv%d. O NS2 SUD está procurando um jogador para %s na SUD Queue."
 
-en.joinpool_uneven_admin = "Admins: you will be asked to approve who joins, with !okq."
-es.joinpool_uneven_admin = "Admins: se les pedirá aprobar quién entra, con !okq."
-pt.joinpool_uneven_admin = "Admins: vamos pedir para vocês aprovarem quem entra, com !okq."
+en.joinpool_uneven_admin = "Admins: in %d seconds you will be asked to approve who joins, with !okq (sooner if everyone who could join is queued and ready)."
+es.joinpool_uneven_admin = "Admins: en %d segundos se les pedirá aprobar quién entra, con !okq (antes si todos los que pueden entrar están en la cola y listos)."
+pt.joinpool_uneven_admin = "Admins: em %d segundos vamos pedir para vocês aprovarem quem entra, com !okq (antes se todos que podem entrar estiverem na fila e prontos)."
 
-en.joinpool_uneven_ready = "%s need a player. Type !readyq or press the ready room key (default F4) within %d seconds if you can join."
-es.joinpool_uneven_ready = "Falta un jugador en %s. Para entrar, escribir !readyq o presionar la tecla de sala de espera (F4 por defecto) en los próximos %d segundos."
-pt.joinpool_uneven_ready = "Falta um jogador nos %s. Para entrar, digite !readyq ou aperte a tecla da sala de espera (F4 por padrão) nos próximos %d segundos."
+en.joinpool_uneven_ready = "%s need a player. Type !readyq or press the ready room key (default F4) if you can join. The pick comes when the search ends."
+es.joinpool_uneven_ready = "Falta un jugador en %s. Para entrar, escribir !readyq o presionar la tecla de sala de espera (F4 por defecto). La elección llega al terminar la búsqueda."
+pt.joinpool_uneven_ready = "Falta um jogador nos %s. Para entrar, digite !readyq ou aperte a tecla da sala de espera (F4 por padrão). A escolha sai quando a busca terminar."
 
-en.joinpool_uneven_ready_no_f4 = "%s need a player. Type !readyq within %d seconds if you can join."
-es.joinpool_uneven_ready_no_f4 = "Falta un jugador en %s. Para entrar, escribir !readyq en los próximos %d segundos."
-pt.joinpool_uneven_ready_no_f4 = "Falta um jogador nos %s. Para entrar, digite !readyq nos próximos %d segundos."
+en.joinpool_uneven_ready_no_f4 = "%s need a player. Type !readyq if you can join. The pick comes when the search ends."
+es.joinpool_uneven_ready_no_f4 = "Falta un jugador en %s. Para entrar, escribir !readyq. La elección llega al terminar la búsqueda."
+pt.joinpool_uneven_ready_no_f4 = "Falta um jogador nos %s. Para entrar, digite !readyq. A escolha sai quando a busca terminar."
 
 en.joinpool_uneven_backup = "%s is the pick for %s. Type !readyq or press the ready room key (default F4) to be the backup if they can't join."
 es.joinpool_uneven_backup = "%s es quien entra en %s. Para quedar de reserva por si no puede entrar, escribir !readyq o presionar la tecla de sala de espera (F4 por defecto)."
@@ -631,10 +635,6 @@ en.joinpool_ok_changed = "That changed since it was shown. Here it is again:"
 es.joinpool_ok_changed = "Eso cambió desde que se mostró. Ahora es así:"
 pt.joinpool_ok_changed = "Isso mudou desde que foi mostrado. Agora é assim:"
 
-en.joinpool_ok_early = "Noted: the next player picked for %s joins without another !okq."
-es.joinpool_ok_early = "Anotado: el próximo jugador elegido para %s entra sin otro !okq."
-pt.joinpool_ok_early = "Anotado: o próximo jogador escolhido para os %s entra sem outro !okq."
-
 -- On-screen headings for action requests (v1.81b): short, the chat line has the details.
 en.joinpool_heading_ready = "Type !readyq or press F4 to join %s"
 es.joinpool_heading_ready = "Para entrar en %s, escribir !readyq o presionar F4"
@@ -672,18 +672,45 @@ en.joinpool_heading_join_no_f4 = "%s need a player: type !joinq"
 es.joinpool_heading_join_no_f4 = "Falta un jugador en %s: escribir !joinq"
 pt.joinpool_heading_join_no_f4 = "Falta um jogador nos %s: digite !joinq"
 
--- v1.81b: when the pick comes, for admins.
-en.joinpool_uneven_admin_wait = "Admins: the pick is shown in %d seconds (sooner if nobody else is left to join), so players outside the SUD Queue can still join it. An !okq before then approves whoever is picked."
-es.joinpool_uneven_admin_wait = "Admins: el elegido se muestra en %d segundos (antes si no queda nadie más para entrar), así los que no están en la SUD Queue todavía pueden sumarse. Un !okq antes de eso aprueba a quien resulte elegido."
-pt.joinpool_uneven_admin_wait = "Admins: o escolhido aparece em %d segundos (antes se não sobrar mais ninguém para entrar), assim quem não está na SUD Queue ainda pode entrar nela. Um !okq antes disso aprova quem for escolhido."
-
-en.joinpool_uneven_admin_soon = "Admins: the pick is shown in %d seconds."
-es.joinpool_uneven_admin_soon = "Admins: el elegido se muestra en %d segundos."
-pt.joinpool_uneven_admin_soon = "Admins: o escolhido aparece em %d segundos."
-
 en.joinpool_ok_failed = "The server could not put %s on the team."
 es.joinpool_ok_failed = "El servidor no pudo poner a %s en el equipo."
 pt.joinpool_ok_failed = "O servidor não conseguiu colocar %s no time."
+
+-- v1.82: !okq before the search is over, and from the pick.
+en.joinpool_ok_wait = "No pick yet: the search ends in %d seconds. Type !okq again then."
+es.joinpool_ok_wait = "Todavía no hay a quién aprobar: la búsqueda termina en %d segundos. Escribir !okq de nuevo entonces."
+pt.joinpool_ok_wait = "Ainda não há quem aprovar: a busca termina em %d segundos. Digite !okq de novo então."
+
+en.joinpool_ok_self = "You are the pick, so another admin has to approve."
+es.joinpool_ok_self = "Es quien entra, así que tiene que aprobar otro admin."
+pt.joinpool_ok_self = "Você é quem entra, então outro admin precisa aprovar."
+
+-- v1.82: a round reset clears the SUD Queue.
+en.joinpool_reset = "The round was reset, so the SUD Queue was cleared. Press the ready room key (default F4) or type !joinq once the round starts."
+es.joinpool_reset = "Se reinició la partida, así que se vació la SUD Queue. Presionar la tecla de sala de espera (F4 por defecto) o escribir !joinq cuando empiece la partida."
+pt.joinpool_reset = "A partida foi reiniciada, então a SUD Queue foi esvaziada. Aperte a tecla da sala de espera (F4 por padrão) ou digite !joinq quando a partida começar."
+
+-- v1.82: under the admins' !okq heading: team averages after joining, and the gap.
+en.joinpool_heading_okq_elo = "After joining: %s %d vs %s %d (%s)"
+es.joinpool_heading_okq_elo = "Al entrar: %s %d vs %s %d (%s)"
+pt.joinpool_heading_okq_elo = "Depois de entrar: %s %d vs %s %d (%s)"
+
+-- v1.82: the status line under the top of the HUD while a short team is filled (%d: seconds left).
+en.joinpool_status_search = "SUD Queue - Finding a Replacement in %ds"
+es.joinpool_status_search = "SUD Queue - Buscando reemplazo en %ds"
+pt.joinpool_status_search = "SUD Queue - Procurando substituto em %ds"
+
+en.joinpool_status_all_ready = "SUD Queue - All specs are ready"
+es.joinpool_status_all_ready = "SUD Queue - Todos los espectadores están listos"
+pt.joinpool_status_all_ready = "SUD Queue - Todos os espectadores estão prontos"
+
+en.joinpool_status_waiting = "SUD Queue - Waiting for an admin's !okq"
+es.joinpool_status_waiting = "SUD Queue - Esperando el !okq de un admin"
+pt.joinpool_status_waiting = "SUD Queue - Aguardando o !okq de um admin"
+
+en.joinpool_status_looking = "SUD Queue - Still looking for a replacement"
+es.joinpool_status_looking = "SUD Queue - Todavía buscando reemplazo"
+pt.joinpool_status_looking = "SUD Queue - Ainda procurando substituto"
 
 en.cmd_okq = "Approve the SUD Queue player who fills a short team (admins)"
 es.cmd_okq = "Aprobar al jugador de la SUD Queue que completa un equipo (admins)"
