@@ -570,8 +570,12 @@ on every server:
 
 - **NS2Panel profile**, after Steam profile. Not added when another mod already has one.
 - **Mute pings** and **Mute requests**, after the game's Mute voice and Mute text. All four are
-  separate. They last 6 hours per player like the game's, only change what the player who set them
-  gets, and are kept in `SSM_Mutes.json` on that player's machine.
+  separate. They only change what the player who set them gets, and are kept in `SSM_Mutes.json`
+  on that player's machine.
+- **Mutes stay on until unmuted** (v1.82a, a player's request): pings and requests, and the game's
+  own voice and text mutes, which the game otherwise keeps for 6 hours. Mutes still on from before
+  are kept too. They are saved with an end time 100 years away, so they also hold on servers without
+  this mod. Unmute from the same menu while that player is on the server.
 - Mute pings hides the game's pings (on screen, minimap and sound), the commander's included. Pings
   other mods add are up to those mods: a client function, `SSM_GetPingsMuted(clientIndex)`, tells
   them.

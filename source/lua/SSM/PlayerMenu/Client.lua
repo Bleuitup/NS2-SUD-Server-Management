@@ -3,15 +3,20 @@
 -- Adds to the menu the scoreboard opens when you click a player:
 --   * NS2Panel profile, after Steam profile. The game has the same button in the round end stats.
 --   * Mute pings and Mute requests, after the game's own Mute voice and Mute text. All four are
---     separate. Kept for 6 hours per player, like the game's, in a file of our own because the
---     game rewrites its file whole.
+--     separate. Kept in a file of our own because the game rewrites its file whole.
+--   * Mutes are kept until you unmute (v1.82a, a player's request relayed by the author
+--     2026-12-07: "remember player mutes of any kind and thus leave them on forever until further
+--     notice"). Ours and the game's voice and text mutes, which the game keeps 6 hours: its
+--     private mutedTime in Chat.lua is raised through debug upvalues, and mutes it loaded that
+--     are still on are extended. Stored as an end time 100 years away, so older versions and the
+--     game itself read them as still on.
 --   * Sud Allow or Remove Sud Allow, only when the server sends the status (SSM_AllowStatus): to
 --     admins who may use sud_allow, with the skill requirement on. The server checks again.
 --
 -- Texts follow the game's language setting.
 
 local kMuteFile = "config://SSM_Mutes.json"
-local kMuteSeconds = 6 * 3600
+local kMuteSeconds = 100 * 365 * 24 * 3600   -- "forever": until unmuted
 local kStatusSeconds = 15      -- an allow status older than this no longer counts
 local kUnknownPingSeconds = 0.5 -- how long a new ping waits for the server to say whose it is
 local kPanelURL = "https://ns2panel.com/player/%s"
@@ -84,13 +89,21 @@ local function LoadMutes()
         return
     end
     local now = Shared.GetSystemTime()
+    local extended = false
     for kind, list in pairs(Mutes) do
         for steamId, untilTime in pairs(type(data[kind]) == "table" and data[kind] or {}) do
             steamId = tonumber(steamId)
             if steamId and type(untilTime) == "number" and untilTime > now then
+                -- Mutes from before v1.82a (6 hours) still on are kept for good too.
+                if untilTime < now + kMuteSeconds / 2 then
+                    untilTime, extended = now + kMuteSeconds, true
+                end
                 list[steamId] = untilTime
             end
         end
+    end
+    if extended then
+        SaveMutes()
     end
 end
 Safely(LoadMutes)
@@ -136,6 +149,101 @@ local function SetMuted(kind, steamId, muted)
         Safely(UpdateTold)
     end
 end
+
+-- The game's voice and text mutes ------------------------------------------------------------
+
+-- Chat.lua keeps them in file locals: mutedTime (6 hours), the mutedVoiceClients and
+-- mutedTextClients tables ([steamId] = { isMuted, targetTime }) and SaveMutedPlayers. Found as
+-- upvalues of its global functions, also through another mod's wrapper around them.
+local function FindUpvalue(fn, name, depth, seen)
+    if type(fn) ~= "function" or depth > 4 or seen[fn] then
+        return nil
+    end
+    seen[fn] = true
+    local inner = {}
+    for i = 1, 255 do
+        local upName, value = debug.getupvalue(fn, i)
+        if upName == nil then
+            break
+        end
+        if upName == name then
+            return fn, i, value
+        end
+        if type(value) == "function" then
+            inner[#inner + 1] = value
+        end
+    end
+    for _, value in ipairs(inner) do
+        local owner, index, found = FindUpvalue(value, name, depth + 1, seen)
+        if owner then
+            return owner, index, found
+        end
+    end
+    return nil
+end
+
+local function GameUpvalue(name)
+    for _, fn in ipairs({ ChatUI_SetClientMuted, ChatUI_SetSteamIdTextMuted, ChatUI_GetVoiceChannelForClient }) do
+        local owner, index, value = FindUpvalue(fn, name, 1, {})
+        if owner then
+            return owner, index, value
+        end
+    end
+    return nil
+end
+
+-- nil: not tried yet; true: done; false: gave up (logged once).
+local gameMutesForever
+
+local function KeepGameMutes()
+    if gameMutesForever == false or type(ChatUI_SetClientMuted) ~= "function" then
+        return
+    end
+    if not (debug and debug.getupvalue and debug.setupvalue) then
+        gameMutesForever = false
+        Shared.Message("[NS2 SUD] Player Menu: no debug library, so the game's voice and text mutes last 6 hours.")
+        return
+    end
+    if not gameMutesForever then
+        local owner, index, value = GameUpvalue("mutedTime")
+        if not owner or type(value) ~= "number" then
+            gameMutesForever = false
+            Shared.Message("[NS2 SUD] Player Menu: the game's mute time was not found, so its voice and text mutes last 6 hours.")
+            return
+        end
+        debug.setupvalue(owner, index, kMuteSeconds)
+        gameMutesForever = true
+    end
+    -- Mutes the game loaded (6 hours, or set before this ran) that are still on.
+    local now = Shared.GetSystemTime()
+    local extended = false
+    for _, name in ipairs({ "mutedVoiceClients", "mutedTextClients" }) do
+        local _, _, list = GameUpvalue(name)
+        for _, mute in pairs(type(list) == "table" and list or {}) do
+            if type(mute) == "table" and mute.isMuted and type(mute.targetTime) == "number"
+                and mute.targetTime > now and mute.targetTime < now + kMuteSeconds / 2 then
+                mute.targetTime, extended = now + kMuteSeconds, true
+            end
+        end
+    end
+    if extended then
+        local _, _, save = GameUpvalue("SaveMutedPlayers")
+        if type(save) == "function" then
+            save()
+        end
+    end
+end
+
+-- After the game read MutedPlayers.json (its LoadComplete hook was added before this file ran),
+-- and on the first client update in case that came first. Running it again changes nothing.
+Event.Hook("LoadComplete", function() Safely(KeepGameMutes) end)
+local keptOnUpdate = false
+Event.Hook("UpdateClient", function()
+    if not keptOnUpdate and type(ChatUI_SetClientMuted) == "function" then
+        keptOnUpdate = true
+        Safely(KeepGameMutes)
+    end
+end)
 
 -- For other mods (Blast to the Past's pings): whether this player muted that player's pings.
 function SSM_GetPingsMuted(clientIndex)
@@ -417,4 +525,4 @@ Event.Hook("UpdateClient", function()
 end)
 
 -- For the tests.
-SSM_PlayerMenu = { SetMuted = SetMuted, IsMuted = IsMuted }
+SSM_PlayerMenu = { SetMuted = SetMuted, IsMuted = IsMuted, KeepGameMutes = KeepGameMutes }

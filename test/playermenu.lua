@@ -21,6 +21,7 @@ end
 -- Shared stubs --------------------------------------------------------------------------------
 
 local Now, SystemTime = 100, 1000000
+local kYear = 365 * 24 * 3600
 local Hooks, MessageHooks, Sent, Logged = {}, {}, {}, {}
 
 Event = { Hook = function(name, fn)
@@ -295,15 +296,118 @@ check(SSM_GetPingsMuted(4) == false and SSM_GetPingsMuted(1) == false, "bots and
 check(#Sent == 0, "ping mutes stay on this machine")
 LoadClient()
 check(SSM_GetPingsMuted(2) == true, "mutes are kept across a map change")
-SystemTime = SystemTime + 6 * 3600 - 10
-check(SSM_GetPingsMuted(2) == true, "still muted before 6 hours")
-SystemTime = SystemTime + 20
-check(SSM_GetPingsMuted(2) == false, "unmuted after 6 hours")
+SystemTime = SystemTime + 6 * 3600 + 10
+check(SSM_GetPingsMuted(2) == true, "still muted after 6 hours (v1.82a: until unmuted)")
+SystemTime = SystemTime + 10 * kYear
+check(SSM_GetPingsMuted(2) == true, "and after 10 years")
 LoadClient()
-check(SSM_GetPingsMuted(2) == false, "an old mute is not loaded")
+check(SSM_GetPingsMuted(2) == true, "and after loading again")
+SetMuted("pings", 5002, false)
+LoadClient()
+check(SSM_GetPingsMuted(2) == false, "until unmuted")
 SavedFiles["config://SSM_Mutes.json"] = "broken"
 LoadClient()
 check(#Logged == 0 and SSM_GetPingsMuted(2) == false, "a broken file starts empty")
+
+-- Mutes kept until unmuted (v1.82a): ours from before, and the game's voice and text mutes.
+Start()
+DecodeResult = { pings = { ["5003"] = SystemTime + 3600 }, requests = { ["5002"] = SystemTime - 5 } }
+SavedFiles["config://SSM_Mutes.json"] = "json"
+LoadClient()
+check(type(DecodeResult.pings) == "table" and (DecodeResult.pings["5003"] or 0) > SystemTime + 50 * kYear,
+    "a 6-hour mute from before is saved again for good")
+SystemTime = SystemTime + 7200
+check(SSM_GetPingsMuted(3) == true and SSM_PlayerMenu.IsMuted("requests", 2) == false,
+    "it outlasts its 6 hours; one already over stays over")
+
+-- A stand-in for the game's Chat.lua: the same locals, kept 6 hours.
+local kChatSource = [[
+local mutedClients, mutedTextClients, mutedVoiceClients = {}, {}, {}
+local mutedTime = 6 * 3600
+local saves = 0
+local function SaveMutedPlayers() saves = saves + 1 end
+function ChatUI_SetClientMuted(index, setMute)
+    mutedClients[index] = setMute
+    local steamId = GetSteamIdForClientIndex(index)
+    mutedVoiceClients[steamId] = mutedVoiceClients[steamId] or {}
+    mutedVoiceClients[steamId].isMuted = setMute
+    mutedVoiceClients[steamId].targetTime = setMute and Shared.GetSystemTime() + mutedTime or 0
+    SaveMutedPlayers()
+end
+function ChatUI_SetSteamIdTextMuted(steamId, setMute)
+    mutedTextClients[steamId] = mutedTextClients[steamId] or {}
+    mutedTextClients[steamId].isMuted = setMute
+    mutedTextClients[steamId].targetTime = setMute and Shared.GetSystemTime() + mutedTime or 0
+    SaveMutedPlayers()
+end
+function ChatUI_GetVoiceChannelForClient(index) return mutedVoiceClients[GetSteamIdForClientIndex(index)] end
+return { voice = mutedVoiceClients, text = mutedTextClients, saves = function() return saves end }
+]]
+local function LoadChat(wrapped)
+    local chat = load(kChatSource, "@lua/Chat.lua")()
+    if wrapped then
+        for _, name in ipairs({ "ChatUI_SetClientMuted", "ChatUI_SetSteamIdTextMuted", "ChatUI_GetVoiceChannelForClient" }) do
+            local inner = _G[name]
+            _G[name] = function(...) return inner(...) end
+        end
+    end
+    return chat
+end
+local function NoChat()
+    ChatUI_SetClientMuted, ChatUI_SetSteamIdTextMuted, ChatUI_GetVoiceChannelForClient = nil, nil, nil
+end
+local function Forever(mute) return mute and mute.isMuted == true and mute.targetTime > SystemTime + 50 * kYear end
+
+local chat = LoadChat()
+chat.voice[5002] = { isMuted = true, targetTime = SystemTime + 3600 }
+chat.voice[5004] = { isMuted = true, targetTime = SystemTime - 1 }
+chat.text[5003] = { isMuted = true, targetTime = SystemTime + 100 }
+chat.text[5005] = { isMuted = false, targetTime = 0 }
+Start()
+check(Forever(chat.voice[5002]) and Forever(chat.text[5003]), "the game's voice and text mutes still on are kept for good")
+check(chat.voice[5004].targetTime == SystemTime - 1 and chat.text[5005].isMuted == false and chat.text[5005].targetTime == 0,
+    "ones over or unmuted are left alone")
+check(chat.saves() == 1, "and the game's file is saved once")
+ChatUI_SetClientMuted(3, true)
+ChatUI_SetSteamIdTextMuted(5002, true)
+check(Forever(chat.voice[5003]) and Forever(chat.text[5002]), "new voice and text mutes are for good")
+ChatUI_SetClientMuted(3, false)
+check(chat.voice[5003].isMuted == false and chat.voice[5003].targetTime == 0, "unmuting still works")
+local saves = chat.saves()
+Hooks.LoadComplete()
+Tick()
+check(chat.saves() == saves, "running again changes nothing")
+check(#Logged == 0, "nothing logged")
+
+chat = LoadChat(true)
+chat.text[5002] = { isMuted = true, targetTime = SystemTime + 3600 }
+Start()
+ChatUI_SetClientMuted(2, true)
+check(Forever(chat.text[5002]) and Forever(chat.voice[5002]), "found through another mod's wrapper")
+
+NoChat()
+Start()
+chat = LoadChat()
+chat.voice[5003] = { isMuted = true, targetTime = SystemTime + 3600 }
+Hooks.LoadComplete()
+check(Forever(chat.voice[5003]) and #Logged == 0, "the game's chat loaded after the first update: done at load complete")
+
+NoChat()
+ChatUI_SetClientMuted = function() end
+ChatUI_SetSteamIdTextMuted = function() end
+Start()
+Tick() Hooks.LoadComplete()
+check(#Logged == 1 and Logged[1]:find("mute time was not found", 1, true), "a replaced Chat.lua: logged once, nothing breaks")
+
+chat = LoadChat()
+local realDebug = debug
+debug = nil
+Start()
+debug = realDebug
+ChatUI_SetClientMuted(3, true)
+check(#Logged == 1 and Logged[1]:find("no debug library", 1, true) and not Forever(chat.voice[5003]),
+    "no debug library: logged once, the game's 6 hours stay")
+NoChat()
 
 -- Telling the server about request mutes.
 Start()

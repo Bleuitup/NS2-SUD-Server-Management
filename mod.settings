@@ -102,7 +102,7 @@ Click a player on the scoreboard:
 [list]
 [*][b]NS2Panel profile[/b] opens their NS2Panel page
 [*][b]Mute pings[/b] hides their pings, the commander's too. [b]Mute requests[/b] silences their requests (medpack, ammo, orders and more) and, when you command, their alerts
-[*]These mutes are separate from voice and text, only for you, for 6 hours
+[*]These mutes are separate from voice and text and only for you. All of them, voice and text included, stay on until you unmute
 [*][b]Sud Allow[/b] and [b]Remove Sud Allow[/b] are there for admins and trusted players
 [/list]
 
