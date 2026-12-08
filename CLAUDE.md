@@ -439,8 +439,7 @@ reset to GitHub's on 2026-11-21 at the author's request; Lockteams' `release/2.2
   the same client, or by NS2 ID. Older builds without the field: chair only, as before.
 - **Pairs at 1v1 to 7v7 from v1.82** (`TeamSizes`, author 2026-12-07: "while we never actually
   play 4v4, I need this to work in these sizes so that we can test"; 6v6 and 7v7 before; a server
-  file with the key keeps its value, so the 8v8's `[6, 7]` stays until the Server Administration
-  session changes it), both teams the same size. **Uneven teams are shelved:** they
+  file with the key keeps its value, the 8v8 was set to 1-7 on 2026-12-07 23:11 UTC), both teams the same size. **Uneven teams are shelved:** they
   usually mean a crash, and Saved Players holds the body, which a joiner would take over (pairs
   only; v1.61a fills uneven teams with an admin's approval, below). Any
   virtual client on a team (held body, bot) pauses the pool. Idea for later (author): a joiner
@@ -811,8 +810,10 @@ talk off.
   the Tram test): `!afkq` and F4 on a team to spectator with a held body, pairs at 1v1 to 7v7, the
   25 s search with the status line and the "All specs are ready" early end, `!okq` only after
   it, no self-approval, green headings and the admins' elo line, colored Ready / Unready, the
-  reset notice. Server files: the 8v8's `SSM_JoinPool.json` keeps `TeamSizes` `[6, 7]` (and an
-  unused `UnevenReadySeconds`); small-size tests there need the Server Administration session.
+  reset notice. Server files: the 8v8's `SSM_JoinPool.json` has `TeamSizes` `[1, 2, 3, 4, 5, 6, 7]` since
+  2026-12-07 23:11 UTC (Server Administration session, at the author's request; backup
+  `SSM_JoinPool.json.bak-<ts>-teamsizes`; v1.82 files confirmed, no SSM load errors); its unused
+  `UnevenReadySeconds` is ignored.
   To see in game: the status line's place with the spectator and commander top bars, the
   heading's font, F4 on a team (stack check), the flash.
 - **v1.81b released 2026-12-07** (author confirmed the Workshop publish; tag `v1.81b` on `3e686e4`, from `fix/takeover-view-ui`), not yet seen in game, from the Server Administration session's notes on Bleu's 8v8 test (04:00-04:11 UTC): a takeover from spectator clears the spectator view (see Saved Players); SUD Queue action requests green in chat and as an on-screen magenta heading; `SUD Queue - Ready` / `- Unready` on the scoreboard while asked to ready. The uneven fill also asks players outside the queue to join it at once, waits the 20 s only while one of them could still join, and tells admins when the pick comes (author's A/B/C case: A, the best match, a spectator not yet queued). To see with real players (the author tests it live, not on Launch Pad): a spectator following a teammate who takes over a held body, the view and controls; the heading's size and place; the green lines; the scoreboard label.
