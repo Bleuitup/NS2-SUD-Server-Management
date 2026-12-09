@@ -529,10 +529,21 @@ end)
 
 -- sud_allow / sud_disallow -------------------------------------------------------------------
 
--- A player from "#12" (the sh_status number), a name, an NS2 ID or a STEAM_0:x:y ID. Offline
--- players by ID only. Returns client (or nil), NS2 ID, name.
+-- A player from "#12" (the sh_status number), a name, an NS2 ID, a STEAM_0:x:y ID or an NS2Panel
+-- link (anything with /player/<NS2 ID> in it). Offline players by ID only. Returns client (or
+-- nil), NS2 ID, name.
 local function Resolve(text)
     text = text and text:match("^%s*(.-)%s*$") or ""
+    -- Shine's admin menu sends its argument in quotes (sud_allow "807085119", a bot's name with
+    -- \" inside), and the engine hands the quotes on as typed: Shine only strips them for its own
+    -- commands. Live 8v8, 2026-12-09: the Sud Allow button always said "No player found".
+    local quoted = text:match('^"(.*)"$')
+    if quoted then
+        text = (quoted:gsub('\"', '"')):match("^%s*(.-)%s*$")
+    end
+    if not text:find("%s") then
+        text = text:match("/player/(%d+)") or text
+    end
     if text == "" or not Shine then
         return nil
     end

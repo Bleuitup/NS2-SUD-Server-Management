@@ -416,13 +416,13 @@ pt.joinpool_admin_off_you = "A SUD Queue foi desligada nesta partida, então voc
 
 -- Skill Requirement (v1.6). The welcome and the refusals never name a region (author,
 -- 2026-11-27). skill_spanish is sent in Spanish to everyone, so it is only in es.
-en.cmd_sud_allow = "sud_allow <#id|name|Steam ID>: let a player play even below the skill requirement (admins)"
-es.cmd_sud_allow = "sud_allow <#id|nombre|Steam ID>: dejar jugar a alguien aunque no llegue al nivel pedido (admins)"
-pt.cmd_sud_allow = "sud_allow <#id|nome|Steam ID>: deixar alguém jogar mesmo abaixo do nível pedido (admins)"
+en.cmd_sud_allow = "sud_allow <#id|name|Steam ID|NS2Panel link>: let a player play even below the skill requirement (admins)"
+es.cmd_sud_allow = "sud_allow <#id|nombre|Steam ID|enlace de NS2Panel>: dejar jugar a alguien aunque no llegue al nivel pedido (admins)"
+pt.cmd_sud_allow = "sud_allow <#id|nome|Steam ID|link do NS2Panel>: deixar alguém jogar mesmo abaixo do nível pedido (admins)"
 
-en.cmd_sud_disallow = "sud_disallow <#id|name|Steam ID>: undo sud_allow (admins)"
-es.cmd_sud_disallow = "sud_disallow <#id|nombre|Steam ID>: deshacer sud_allow (admins)"
-pt.cmd_sud_disallow = "sud_disallow <#id|nome|Steam ID>: desfazer sud_allow (admins)"
+en.cmd_sud_disallow = "sud_disallow <#id|name|Steam ID|NS2Panel link>: undo sud_allow (admins)"
+es.cmd_sud_disallow = "sud_disallow <#id|nombre|Steam ID|enlace de NS2Panel>: deshacer sud_allow (admins)"
+pt.cmd_sud_disallow = "sud_disallow <#id|nome|Steam ID|link do NS2Panel>: desfazer sud_allow (admins)"
 
 en.skill_welcome_1 = "Welcome to NS2 SUD! Games here are semi-competitive, and most of our players speak Spanish or Portuguese, so it is hard for them to guide newcomers in English during a round."
 es.skill_welcome_1 = "Bienvenido a NS2 SUD! Las partidas aquí son semicompetitivas y la mayoría de los jugadores habla español o portugués, así que es difícil guiar a los nuevos en inglés durante una partida."
@@ -478,9 +478,9 @@ en.disallow_usage = "Usage: sud_disallow <#id|name|Steam ID>. The #id is the num
 es.disallow_usage = "Uso: sud_disallow <#id|nombre|Steam ID>. El #id es el número que muestra sh_status."
 pt.disallow_usage = "Uso: sud_disallow <#id|nome|Steam ID>. O #id é o número que o sh_status mostra."
 
-en.allow_not_found = "No player found. Use the #id from sh_status, a name, or a Steam ID."
-es.allow_not_found = "No se encontró al jugador. Use el #id de sh_status, un nombre o un Steam ID."
-pt.allow_not_found = "Jogador não encontrado. Use o #id do sh_status, um nome ou um Steam ID."
+en.allow_not_found = "No player found. Use the #id from sh_status, a name, a Steam ID or an NS2Panel link."
+es.allow_not_found = "No se encontró al jugador. Use el #id de sh_status, un nombre, un Steam ID o un enlace de NS2Panel."
+pt.allow_not_found = "Jogador não encontrado. Use o #id do sh_status, um nome, um Steam ID ou um link do NS2Panel."
 
 en.allow_already = "%s is already in %s."
 es.allow_already = "%s ya está en %s."

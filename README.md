@@ -534,14 +534,16 @@ they cannot go to the ready room, join a team or join the join pool. They can st
 
 ### Letting a player in
 
-- `sud_allow <#id|name|Steam ID>` in the console adds the player to the allow group (`SudAllow`
+- `sud_allow <#id|name|Steam ID|NS2Panel link>` in the console adds the player to the allow group (`SudAllow`
   unless `AllowGroup` says otherwise), with their name as the note. `#id` is the number
-  `sh_status` shows; players who are not on the server can be added by NS2 ID or `STEAM_0` ID.
+  `sh_status` shows; players who are not on the server can be added by NS2 ID, `STEAM_0` ID or
+  their NS2Panel link (`https://ns2panel.com/player/<NS2 ID>`).
   The group is created if it is missing, granting only `sud_allowed`. A player already in another
   Shine group is left alone, since they can already play.
-- `sud_disallow <#id|name|Steam ID>` takes them out of the allow group again.
+- `sud_disallow <#id|name|Steam ID|NS2Panel link>` takes them out of the allow group again.
 - Shine's admin menu has the same two buttons for the selected player: **Sud Allow** and
-  **Remove Sud Allow** (Commands tab, NS2 SUD).
+  **Remove Sud Allow** (Commands tab, NS2 SUD). Before v1.82a these always answered "No player
+  found", because the menu sends the player in quotes.
 - Shine's own `sh_setusergroup <player> SudAllow` works too.
 - From v1.62 the scoreboard's player menu has the button that fits the player (see Scoreboard menu).
 
