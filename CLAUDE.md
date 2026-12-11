@@ -844,8 +844,10 @@ talk off.
   the author's request): the skill badge tooltip in team colors, own side only during a round
   (see Skill tooltip). v1.83 on the 8v8 since the 17:17 UTC restart: all white, an error every
   frame (the tier name lookup, fixed in v1.83a). **v1.83a seen working in game** (author,
-  2026-12-11, on the 8v8). The 8v8 only checks the Workshop when the service starts, so every
-  publish needs a restart there. Description at
+  2026-12-11, on the 8v8, version 1797009774). Getting a publish onto the 8v8: a service
+  restart or a console `sh_changelevel` fetches the new Workshop version (v1.83a came in with
+  `sh_changelevel ns2_tram` at 17:23 UTC, no restart); the automatic idle-cycle map changes did
+  not (14:52-16:53 UTC kept the pre-v1.83 copy), per the Server Administration session. Description at
   7,800 characters, 200 left. To see in game: the colored lines sitting on the white ones, the
   teal and orange on the black, pregame against a round, a last commander.
 - **v1.82a released 2026-12-11** (author confirmed the Workshop publish; tag `v1.82a` on `74a4738`), not yet seen in game (2026-12-07, a player's request relayed by the
