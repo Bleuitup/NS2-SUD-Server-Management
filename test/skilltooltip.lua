@@ -28,7 +28,10 @@ function Vector(x, y, z) return { x = x, y = y, z = z } end
 function Color(r, g, b, a) return { r, g, b, a or 1 } end
 kMarineTeamColorFloat = Color(0.302, 0.859, 1)
 kAlienFontColor = Color(0.901, 0.623, 0.215, 1)
-function ResolveLocalizedString(s) return ({ SKILLTIER_SQUADLEADER = "Squad Leader" })[s] or s end
+-- No global ResolveLocalizedString: in the game it is a file local of GUIScoreboard.lua (v1.83
+-- called it as a global and failed on every tooltip). Locale is the game's global lookup.
+local kStrings = { SKILLTIER_SQUADLEADER = "Squad Leader" }
+Locale = { ResolveString = function(key) return kStrings[key] end }
 
 local Logged = {}
 Shared = { Message = function(text) Logged[#Logged + 1] = text end }
@@ -94,6 +97,10 @@ end
 -- A copy of the game's builder (GUIScoreboard.lua, build 346), as a file local with isPreGame.
 local function LoadScoreboard()
     local isPreGame = false
+    local function ResolveLocalizedString(key)
+        if not key then return "" end
+        return Locale.ResolveString(key) or key
+    end
     local function GetSkillIconTooltip(skillIcon)
         local p = skillIcon.tooltipPlayer
         if not p then
@@ -252,6 +259,8 @@ Logged = {}
 local ok = pcall(GUIScoreboard.UpdateTeam_BackgroundColor, {}, odd)
 check(not ok, "the game's builder gets the record and fails as it would without SSM")
 check(#Logged == 1 and Logged[1]:find("[NS2 SUD] skill tooltip:", 1, true) == 1, "our builder's error is logged")
+for _ = 1, 5 do pcall(GUIScoreboard.UpdateTeam_BackgroundColor, {}, odd) end
+check(#Logged == 1, "the same error is logged once, not every frame (v1.83a)")
 Logged = {}
 
 -- Another mod wrapping the scoreboard method first: still found.
@@ -264,6 +273,10 @@ dofile(kFile)
 Hooks.UpdateClient()
 tip = NewTooltip()
 check(Show(tip, Icon(1)) == "Skill Tier: Veteran (4)\nMarine: 2570" and #Logged == 0, "through another mod's wrapper")
+SetPreGame(true)
+check(Show(tip, Icon(1)):find("Com Tier: Squad Leader (3)", 1, true) ~= nil and #Logged == 0,
+    "the tier name through the scoreboard's own ResolveLocalizedString, past the wrapper")
+SetPreGame(false)
 
 -- Waits for both classes.
 Hooks, Logged = {}, {}

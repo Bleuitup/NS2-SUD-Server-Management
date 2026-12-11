@@ -23,13 +23,25 @@
 -- colors' lines left empty, so the game's own line spacing places every line where the single
 -- white text had it, and the box is sized from the whole text as before. Any other text hides the
 -- two items. A text the tooltip wraps differently is left white. No debug library, or the function
--- not found: one console line, and the game's tooltip stays as it is.
+-- not found: one console line, and the game's tooltip stays as it is. An error: logged once, and
+-- the game's own text is shown.
 
 local kMarineColor = kMarineTeamColorFloat or Color(0.302, 0.859, 1, 1)
 local kAlienColor = kAlienFontColor or Color(0.901, 0.623, 0.215, 1)
 
 local function Log(text)
     Shared.Message("[NS2 SUD] skill tooltip: " .. text)
+end
+
+-- Errors: each one once. The tooltip is rebuilt every frame it shows, and v1.83 printed its
+-- error that often.
+local logged = {}
+local function LogOnce(text)
+    text = tostring(text)
+    if not logged[text] then
+        logged[text] = true
+        Log(text)
+    end
 end
 
 local function FindUpvalue(fn, name, depth, seen)
@@ -65,6 +77,17 @@ local built = nil
 local gameTooltip         -- the game's GetSkillIconTooltip
 local preGameOwner, preGameIndex   -- its isPreGame upvalue
 
+-- The tier names: the scoreboard's own ResolveLocalizedString is a file local too (v1.83 called a
+-- global of that name, which does not exist in game, so every skill tooltip fell back to the
+-- game's white text and logged an error each frame). Taken from the game's builder at install;
+-- otherwise the game's Locale.ResolveString.
+local resolveString = function(key)
+    if not key then
+        return ""
+    end
+    return Locale and Locale.ResolveString and Locale.ResolveString(key) or key
+end
+
 local function IsPreGame()
     if preGameOwner then
         local _, value = debug.getupvalue(preGameOwner, preGameIndex)
@@ -95,7 +118,7 @@ local function BuildLines(skillIcon, p)
     end
     if full or p.isLastComm then
         Add("")
-        Add("Com Tier: " .. ResolveLocalizedString(p.comSkillTierName) .. " (" .. tostring(p.comSkillTier) .. ")")
+        Add("Com Tier: " .. resolveString(p.comSkillTierName) .. " (" .. tostring(p.comSkillTier) .. ")")
         if full then
             Add(string.format("Com Skill: %.0f", p.playerCommSkill))
         end
@@ -126,7 +149,7 @@ local function SkillTooltip(skillIcon, ...)
             built = { text = text, lines = lines }
             return text
         end
-        Log(tostring(lines))
+        LogOnce(lines)
     end
     built = nil
     return gameTooltip(skillIcon, ...)
@@ -187,6 +210,10 @@ local function Install()
     end
     gameTooltip = original
     preGameOwner, preGameIndex = FindUpvalue(original, "isPreGame", 1, {})
+    local _, _, gameResolve = FindUpvalue(original, "ResolveLocalizedString", 1, {})
+    if type(gameResolve) == "function" then
+        resolveString = gameResolve
+    end
     debug.setupvalue(owner, index, SkillTooltip)
 
     local oldSetText
@@ -194,7 +221,7 @@ local function Install()
         local a, b, c = oldSetText(self, text, ...)
         local ok, err = pcall(ShowColors, self, text)
         if not ok then
-            Log(tostring(err))
+            LogOnce(err)
             pcall(HideColors, self)
         end
         return a, b, c
