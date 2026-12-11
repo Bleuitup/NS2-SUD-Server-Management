@@ -99,6 +99,36 @@ local function Log(text)
     Shared.Message("[NS2 SUD] saved players: " .. text)
 end
 
+-- No free infantry portal for our extra players (2026-12-11). Every Player created on Marines
+-- runs MarineTeam:AddPlayer, which runs CheckForFreeInfantryPortal: a built IP for free whenever
+-- the team's player count reaches the next step (9, then 15), at any point in the round. Our
+-- stand-ins and a joiner's throwaway player sit on the team next to the held body for a moment,
+-- so a kept disconnect with 8 marines counted 9 and gave Marines a second IP (8v8, ns2_veil,
+-- 2026-12-11 04:00:38 UTC, reported by the Server Administration session from NS2+ stats).
+-- While holdFreeIP is above 0 the check is skipped; by the next check the count is the real one
+-- again (build 346 also re-checks every 10 s during a round).
+local holdFreeIP = 0
+local oldCheckForFreeIP
+oldCheckForFreeIP = SSMPause_ReplaceMethod("MarineTeam", "CheckForFreeInfantryPortal", function(self, ...)
+    if holdFreeIP > 0 then
+        return
+    end
+    return oldCheckForFreeIP(self, ...)
+end)
+
+local function FreeIPBack(ok, ...)
+    holdFreeIP = holdFreeIP - 1
+    if not ok then
+        error((...), 0)
+    end
+    return ...
+end
+
+local function WithoutFreeIP(fn, ...)
+    holdFreeIP = holdFreeIP + 1
+    return FreeIPBack(pcall(fn, ...))
+end
+
 local function SayAll(text)
     SSM.NotifyAll(text, false, true)
 end
@@ -250,7 +280,7 @@ local function StoreDisconnectedTeamPlayer(gamerules, client)
 
     -- Stand-in for the disconnecting client, so the rest of the disconnect code removes this
     -- instead of the real player.
-    local tempplayer = CreateEntity(Skulk.kMapName, Vector(0, 0, 0), teamNumber)
+    local tempplayer = WithoutFreeIP(CreateEntity, Skulk.kMapName, Vector(0, 0, 0), teamNumber)
 
     dontCreatePlayerOnConnect = true
     local newclient = Server.AddVirtualClient()
@@ -470,7 +500,7 @@ local function PutIntoBody(client, ownerId, joined)
 
     if not joined then
         internalMove = true
-        local ok, success, newPlayer = pcall(gamerules.JoinTeam, gamerules, player, body:GetTeamNumber(), true)
+        local ok, success, newPlayer = pcall(WithoutFreeIP, gamerules.JoinTeam, gamerules, player, body:GetTeamNumber(), true)
         internalMove = false
         if not ok then
             Log("error moving " .. name .. ": " .. tostring(success))
@@ -563,13 +593,10 @@ end
 
 -- Joining a team that holds a body takes it over.
 local oldJoinTeam
-oldJoinTeam = Class_ReplaceMethod("NS2Gamerules", "JoinTeam", function(self, player, newTeamNumber, force, ...)
 
-    local client = not internalMove and GetHumanClient(player)
-    local ownerId = client and player:GetTeamNumber() ~= newTeamNumber and BodyToTake(client, newTeamNumber)
-    if not ownerId then
-        return oldJoinTeam(self, player, newTeamNumber, force, ...)
-    end
+-- The joiner's new player and the body are both on the team until the takeover is done, so no
+-- free IP for that moment.
+local function TakeOver(self, client, ownerId, player, newTeamNumber, force, ...)
 
     joiningHeldTeam = newTeamNumber
     local results = { pcall(oldJoinTeam, self, player, newTeamNumber, force, ...) }
@@ -596,6 +623,17 @@ oldJoinTeam = Class_ReplaceMethod("NS2Gamerules", "JoinTeam", function(self, pla
     end
 
     return unpack(results, 2)
+
+end
+
+oldJoinTeam = Class_ReplaceMethod("NS2Gamerules", "JoinTeam", function(self, player, newTeamNumber, force, ...)
+
+    local client = not internalMove and GetHumanClient(player)
+    local ownerId = client and player:GetTeamNumber() ~= newTeamNumber and BodyToTake(client, newTeamNumber)
+    if not ownerId then
+        return oldJoinTeam(self, player, newTeamNumber, force, ...)
+    end
+    return WithoutFreeIP(TakeOver, self, client, ownerId, player, newTeamNumber, force, ...)
 
 end)
 
@@ -847,7 +885,7 @@ local function GoAfk(gamerules, client, player)
         return false
     end
 
-    local stand = CreateEntity(mapName, Vector(0, 0, 0), teamNumber)
+    local stand = WithoutFreeIP(CreateEntity, mapName, Vector(0, 0, 0), teamNumber)
     if not stand then
         Server.DisconnectClient(newclient)
         return false

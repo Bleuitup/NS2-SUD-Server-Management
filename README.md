@@ -247,6 +247,12 @@ A spectator who takes over a held body is taken out of the spectator view first 
 8v8, two players who took over an `[AFK]` body from spectator kept seeing the game through the
 teammate they had been following.
 
+No free infantry portal from a kept body (v1.82a). The game gives Marines a free, built IP
+whenever their player count reaches 9 (and 15), at any point in the round. Keeping a body, going
+`!afkq`, taking a body over or going back into one briefly puts an extra player on the team, so
+before v1.82a a kept marine disconnect on a full 8v8 gave Marines a second IP. Those moments are
+now skipped; a real 9th marine still gets the IP.
+
 ### Going AFK: `!afkq` (v1.8)
 
 - A living player on Marines or Aliens types `!afkq` during a round: they become a spectator

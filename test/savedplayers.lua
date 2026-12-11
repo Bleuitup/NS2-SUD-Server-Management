@@ -133,6 +133,9 @@ local function NewEntity(team, className)
     end
     player.AddTimedCallback = function(p, fn) fn(p) end
     Players[#Players + 1] = player
+    -- Like NS2Gamerules:OnEntityCreate -> MarineTeam:AddPlayer: every new Marines player checks
+    -- for a free infantry portal.
+    if team == kTeam1Index and MarineTeamObject then MarineTeamObject:CheckForFreeInfantryPortal() end
     return player
 end
 
@@ -256,6 +259,19 @@ local function LoadServer()
         end,
         ResetGame = function(self) end
     }, { __index = _G.Gamerules })
+    -- The game's free IP rule: one IP below 9 players, 2 from 9, one more every 6 after that.
+    FreeIPs = 0
+    MarineTeam = {
+        CheckForFreeInfantryPortal = function(self)
+            local count = TeamCount(kTeam1Index)
+            local wanted = count < 9 and 1 or 2 + math.floor((count - 9) / 6)
+            if self.spawned < wanted then
+                self.spawned = self.spawned + 1
+                FreeIPs = FreeIPs + 1
+            end
+        end
+    }
+    MarineTeamObject = setmetatable({ spawned = 1 }, { __index = MarineTeam })
     local instance = setmetatable({ state = kGameState.NotStarted, clientpres = {} }, { __index = NS2Gamerules })
     GetGamerules = function() return instance end
     for _, file in ipairs(kSharedFiles) do dofile(file) end
@@ -829,6 +845,51 @@ Gamerules.state = kGameState.Started
 Join(max, 2)
 PressReadyRoomKey(max)
 check(max.player.team == kTeamReadyRoom and not SSM.SavedPlayers_IsHeld(42), "AfkEnabled false: F4 as usual")
+
+-- ---------------------------------------------------------------------------------------------
+-- No free infantry portal from our extra players (2026-12-11: a kept marine disconnect on a full
+-- 8v8 counted 9 marines for a moment and the game gave Marines a second IP)
+
+Files["SSM_SavedPlayers.json"] = nil
+LoadServer()
+Players, Infos, Sent, SUDLog = {}, {}, {}, {}
+MaxPlayers = 40
+Locked = false
+Run(1)
+local marines, aliens = {}, {}
+for i = 1, 8 do
+    marines[i] = Connect(500 + i, "M" .. i) Join(marines[i], 1)
+    aliens[i] = Connect(600 + i, "A" .. i) Join(aliens[i], 2)
+end
+check(TeamCount(1) == 8 and TeamCount(2) == 8 and FreeIPs == 0, "8v8 set up, no free IP")
+Gamerules.state = kGameState.Started
+-- Each step on its own: the IP count goes back to where an 8-player team has it.
+local function FreshIPs() MarineTeamObject.spawned, FreeIPs = 1, 0 end
+
+FreshIPs()
+Disconnect(marines[1])
+check(SSM.SavedPlayers_IsHeld(501) and TeamCount(1) == 8, "a marine's disconnect is kept, 8 on Marines")
+check(FreeIPs == 0, "the disconnect's stand-in gives no free IP")
+
+local sub = Connect(700, "Sub")
+FreshIPs()
+Join(sub, 1)
+check(not SSM.SavedPlayers_IsHeld(501) and sub.player.team == 1 and TeamCount(1) == 8, "a joiner takes the body over")
+check(FreeIPs == 0, "the joiner's throwaway player gives no free IP")
+
+FreshIPs()
+Chat(marines[2], "!afkq")
+check(SSM.SavedPlayers_IsHeld(502) and TeamCount(1) == 8, "!afkq holds the body")
+check(FreeIPs == 0, "the !afkq stand-in gives no free IP")
+FreshIPs()
+Chat(marines[2], "!afkq")
+check(not SSM.SavedPlayers_IsHeld(502) and marines[2].player.team == 1 and TeamCount(1) == 8, "!afkq again: back in")
+check(FreeIPs == 0, "going back in gives no free IP")
+
+local ninth = Connect(701, "Ninth")
+FreshIPs()
+Join(ninth, 1)
+check(TeamCount(1) == 9 and FreeIPs == 1, "a real 9th marine still gets the game's free IP")
 
 -- Switched off.
 Files["SSM_SavedPlayers.json"] = { Enabled = false }
