@@ -21,6 +21,7 @@ The scope of this mod is bound to simplify admin workload and ease the experienc
 [*][b]Skill requirement:[/b] a minimum Hive skill tier to play
 [*][b]Scoreboard menu:[/b] NS2Panel profiles, and muting pings and requests
 [*][b]Ready labels:[/b] which team has readied up, on the scoreboard
+[*][b]Skill tooltip:[/b] Marine and Alien skill in team colors
 [/list]
 
 [h1]Commands and language[/h1]
@@ -108,6 +109,9 @@ Click a player on the scoreboard:
 
 [h1]Ready labels[/h1]
 While teams ready up, each team on the scoreboard shows a green tick and [b][Ready][/b] or a red cross and [b][Not Ready][/b], until the countdown starts.
+
+[h1]Skill tooltip[/h1]
+Hover a skill badge on the scoreboard: Marine skill shows in teal, Alien skill in orange. Before the round you see every number. During a round a player on a team shows only their own side.
 
 The pause and the handling of disconnected players are ported from Dragon's NSL Mod.
 "

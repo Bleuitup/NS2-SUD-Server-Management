@@ -20,7 +20,7 @@ mod.settings                       Workshop metadata and description (never put 
 preview.jpg                        Workshop preview, 512x512 (author's GPT artwork; Launch Pad scales it to 512)
 source/lua/entry/SSM.entry         entry: Shared, Server and Client (since v1.2: the pause, and Saved Players' client fix)
 source/lua/SSM/Shared.lua          loads Pause/Shared.lua (server, client and predict)
-source/lua/SSM/Client.lua          loads the client files (pause, Saved Players, Join Pool, Skill Requirement admin menu, Player Menu, ready labels)
+source/lua/SSM/Client.lua          loads the client files (pause, Saved Players, Join Pool, Skill Requirement admin menu, Player Menu, ready labels, skill tooltip)
 source/lua/SSM/Server.lua          loads the shared files, then each feature's server file
 source/lua/SSM/Messages.lua        the mod's chat voice ([NS2 SUD], magenta), console print, languages
 source/lua/SSM/Strings.lua         every private text in English, Spanish and Portuguese
@@ -38,6 +38,7 @@ test/playermenu.lua                logic test for the Player Menu (server and cl
 test/autoshuffle.lua               logic test for Auto Shuffle
 test/tournamentready.lua           logic test for the ready labels (client)
 test/afkoff.lua                    logic test for AFK off
+test/skilltooltip.lua              logic test for the skill badge tooltip (client)
 source/ui/ssm_ready_icons.dds       tick and cross, 128x64 with mips (v1.81, cut from Improved Tooltips' sheet)
 output/                            Launch Pad build output, gitignored
 ```
@@ -839,6 +840,10 @@ talk off.
 ## Open threads (remind the author)
 
 - **v1.8 released 2026-12-06** (Workshop 05:41 UTC, tag `v1.8` on `f6b6d4c`), not yet tried in game: `!afkq` (see Saved Players), and Auto Shuffle waiting for an even, steady number of players (see Auto Shuffle; only the 8v8 has Auto Shuffle on). To see in game: the hand-over to the ready room (lifeform shown, spawn spot, the client's team), the `[AFK]` row, coming back with `!afkq` on locked teams, a takeover, the uneven fill picking it up.
+- **v1.83 built on `feat/v1.83`, not released** (2026-12-11, the author's request): the skill
+  badge tooltip in team colors, own side only during a round (see Skill tooltip). Description at
+  7,800 characters, 200 left. To see in game: the colored lines sitting on the white ones, the
+  teal and orange on the black, pregame against a round, a last commander.
 - **v1.82a released 2026-12-11** (author confirmed the Workshop publish; tag `v1.82a` on `74a4738`), not yet seen in game (2026-12-07, a player's request relayed by the
   author): every mute kept until unmuted, the game's voice and text included (see Player Menu).
   To see in game: mute voice and text, reconnect after 6 h, still muted; `MutedPlayers.json`
@@ -978,6 +983,50 @@ The author, 2026-12-06: "in passworded games disable AFK kicking and moving to s
 
 Moved from Bleu's Improved Tooltips 1.21 (`ImprovedTooltips_TournamentReady.lua`) on 2026-12-06 at the author's request, so the UI mod can drop it ahead of the build 345 beta; the author takes it out of Improved Tooltips. Same behavior and layout rules (see the file's header). Differences: the scoreboard wrap goes in on the first `UpdateClient` after `GUIScoreboard` exists (as Join Pool's label) instead of a file hook; the config constants are locals; the icons are cells 5 and 6 of `bleu_tooltip_icons.dds` cut into their own sheet (`crop_dds.pl` in the session scratchpad: level 0 copied, mips rebuilt with a 2x2 box filter); it stands down while `ImprovedTooltips.kShowTournamentReadyLabels` is true, so players with an older Improved Tooltips see one set. Labels stay English, like the Improved Tooltips ones. Adds a client file and a texture: the mod already has client files since v1.2 (see Whitelisting).
 
+## Feature: Skill tooltip (`SkillTooltip/Client.lua`; v1.83)
+
+The tooltip on a scoreboard skill badge in team colors, and fewer lines during a round. The author
+asked on 2026-12-11 after the Server Administration session found it is the game's own
+(`GetSkillIconTooltip`, a file local of `GUIScoreboard.lua`, white text on `GUIHoverTooltip`'s
+black). Planned with a mockup in the game's font (`docs/Skill-tooltip-colors-mockup.png`, untracked;
+script `skilltip.ps1` in the session scratchpad).
+
+### Rules (author's picks, 2026-12-11)
+
+- **Colors:** Marine lines `kMarineTeamColorFloat` (#4DDBFF, "akin to teal"), Alien lines
+  `kAlienFontColor` (#E69F37, "orangish"), field and commander alike; picked from every Marine and
+  Alien color in the game's code (also `kBlueColor`, `kMarineTeamColor` = the tooltip's border,
+  `kMarineFontColor`, `kRedColor`, `kAlienTeamColorFloat`). Tier, Com Tier and Com Skill white.
+- **"Skill":** white when it is the average (player on neither team), the side's color on a team:
+  `Scoreboard.lua` fills `Skill` with `marineSkill` / `alienSkill` for team 1 / 2.
+- **Pregame: every line** ("players are subject to switch sides so it's better to keep all the
+  info"), as the game's `showAll`. Off a team: every line at any time (the game's rule; not asked).
+- **During a round on a team: own side only**, no "Skill" (it repeats the side's number: "This
+  removes duplicity") and no "Com Skill" (the average: "I also dont see a reason to show the
+  averaged skill"). Com Tier kept (my reading; it comes from the average commander skill, the
+  author was told). The commander part shows as in the game: in the chair now or the last seen in
+  that team's chair this round (`Scoreboard.lua` keeps it per client, cleared when the next
+  round's countdown starts, only for the own team or while spectating; always in pregame).
+- Bots (`tooltipPlayer` nil): the game's text.
+
+### How it works
+
+- `FindUpvalue` (copied from the Player Menu) finds `GetSkillIconTooltip` from
+  `GUIScoreboard.UpdateTeam_BackgroundColor` through wrappers, 4 deep, and `debug.setupvalue`
+  replaces it with `SkillTooltip`, which builds the lines (its own copy of the game's builder with
+  the rules above, pregame from the game's own `isPreGame` upvalue) and remembers them. Its error:
+  logged, the game's builder answers.
+- `GUIHoverTooltip:SetText` is wrapped (`Class_ReplaceMethod`). Given the remembered text, the
+  tooltip's own text item keeps the white lines, and two text items added to its background hold
+  the Marine and the Alien lines, in the tooltip's font, scale and position. Each layer is the
+  whole text with the other colors' lines empty, so the game's own line spacing lines them up and
+  the box is sized from the whole text as before. Another text hides the two items; a text the
+  tooltip wrapped (`GetText()` differs) stays white.
+- Installed on the first `UpdateClient` with both classes. No `debug` library, or the function not
+  found: one console line, nothing changed.
+- Not seen in game: the layers lining up exactly, the colors on the tooltip, other scoreboard
+  mods (Shimizu Scoreboard, Enhanced Scoreboard) replacing the builder or the tooltip.
+
 ## Testing
 
 - `luac -p` every file (Lua 5.4 at `C:\Users\maost\AppData\Local\Programs\Lua\bin\`; NS2 runs
@@ -1031,6 +1080,7 @@ Moved from Bleu's Improved Tooltips 1.21 (`ImprovedTooltips_TournamentReady.lua`
 - `lua test/playermenu.lua`: who gets a request (mutes, voice mutes, gags, errors, disconnects, the
   cap), whose ping is announced, the client's mutes (file, 6 h, telling the server), the ping shown,
   the shouts skipped, the menu's buttons next to other mods', Sud Allow by status, languages; mutes kept until unmuted (v1.82a: ours, old 6-hour ones, the game's voice and text through a stand-in Chat.lua, a wrapper, Chat.lua loading late, a replaced Chat.lua, no debug library). 129 checks.
+- `lua test/skilltooltip.lua` (v1.83): the lines shown off a team, in pregame and during a round (own side, last commander, no Skill or Com Skill), their colors, the three layers lining up line for line, the box sized from the whole text, bots, other tooltips, a wrapped text, another mod's wrapper, waiting for the class, the function not found, no debug library, our builder's error. 38 checks.
 - Real behavior has to be checked on a server (Launch Pad listen server with Shine loaded). No
   test-only console commands.
 
@@ -1051,6 +1101,6 @@ Dragon's NSL Mod is whitelisted and does the same, and Dragon is no longer aroun
 
 ## Versioning
 
-Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, released inside v1.62; v1.62 (the author's number): the Player Menu, released 2026-11-30; v1.63 (the author's number): whoever joins the SUD Queue during a gap is ready, F4 readies those queued before, released 2026-12-02; v1.7: Auto Shuffle, and all talk on at the move to the ready room, released 2026-12-03; v1.7a: the SUD Queue counts the nominated commander at commander skill out of the chair, and refuses pairs tipping a far-apart gap past the limit the other way, released 2026-12-04; v1.7b (the author's number): a commander leaving the chair after Auto Shuffle turns all talk back on and unlocks the teams until both chairs are taken again, held bodies let go after 2 minutes with nobody on the server, the SUD Queue limit defaulting to 95, released 2026-12-05; v1.8: `!afkq`, and Auto Shuffle only with an even, steady number of players, released 2026-12-06; v1.81 (the author's number): SUD Queue messages for passed-over players, the waiting pick and an unlock mid-search, a 3 s ready room key grace after placement, "the ready room key (default F4)" in player texts, Skill Requirement held/left log lines, the full !mycomm / !comm list in the console, the ready labels moved from Improved Tooltips, Auto Shuffle only with at least 12 players, `!noshuffle` any time before the shuffle, released 2026-12-06; v1.81a: no AFK warnings, moves or kicks in passworded and Thunderdome games, and Spectator On Connect off with a password, the SUD Queue's early `!okq`, 20 s timeout and backup ask, released 2026-12-07; v1.81b: the takeover spectator view fix, green action lines and on-screen headings in the SUD Queue, Ready / Unready on the scoreboard, released 2026-12-07; v1.82: `!afkq` and the ready room key to spectator, the SUD Queue's 25 s search with a status line, pairs at 1v1 to 7v7, released 2026-12-07; v1.82a: mutes kept until unmuted, the Sud Allow admin menu buttons fixed, and no free IP from a kept marine body, released 2026-12-11). Tag
+Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, released inside v1.62; v1.62 (the author's number): the Player Menu, released 2026-11-30; v1.63 (the author's number): whoever joins the SUD Queue during a gap is ready, F4 readies those queued before, released 2026-12-02; v1.7: Auto Shuffle, and all talk on at the move to the ready room, released 2026-12-03; v1.7a: the SUD Queue counts the nominated commander at commander skill out of the chair, and refuses pairs tipping a far-apart gap past the limit the other way, released 2026-12-04; v1.7b (the author's number): a commander leaving the chair after Auto Shuffle turns all talk back on and unlocks the teams until both chairs are taken again, held bodies let go after 2 minutes with nobody on the server, the SUD Queue limit defaulting to 95, released 2026-12-05; v1.8: `!afkq`, and Auto Shuffle only with an even, steady number of players, released 2026-12-06; v1.81 (the author's number): SUD Queue messages for passed-over players, the waiting pick and an unlock mid-search, a 3 s ready room key grace after placement, "the ready room key (default F4)" in player texts, Skill Requirement held/left log lines, the full !mycomm / !comm list in the console, the ready labels moved from Improved Tooltips, Auto Shuffle only with at least 12 players, `!noshuffle` any time before the shuffle, released 2026-12-06; v1.81a: no AFK warnings, moves or kicks in passworded and Thunderdome games, and Spectator On Connect off with a password, the SUD Queue's early `!okq`, 20 s timeout and backup ask, released 2026-12-07; v1.81b: the takeover spectator view fix, green action lines and on-screen headings in the SUD Queue, Ready / Unready on the scoreboard, released 2026-12-07; v1.82: `!afkq` and the ready room key to spectator, the SUD Queue's 25 s search with a status line, pairs at 1v1 to 7v7, released 2026-12-07; v1.82a: mutes kept until unmuted, the Sud Allow admin menu buttons fixed, and no free IP from a kept marine body, released 2026-12-11; v1.83: the skill badge tooltip in team colors, own side only during a round, not released yet). Tag
 `vX.Y` (annotated, `"vX.Y - Workshop release"`) only after the author says the Workshop publish
 is live.

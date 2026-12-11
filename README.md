@@ -607,3 +607,18 @@ New in v1.81, moved from Bleu's Improved Tooltips. While Shine's tournament mode
 - The name and skill badge are moved right to make room, in whatever order the scoreboard (vanilla or Devnull's Enhanced Scoreboard) put them. With too little room before the player columns, only the tick or cross shows.
 - A copy of Bleu's Improved Tooltips that still draws these labels takes precedence, so nobody sees two.
 - The icons are the mod's own `ui/ssm_ready_icons.dds` (cut from the Improved Tooltips sheet). Nothing to set up.
+
+## Skill tooltip
+
+New in v1.83. The tooltip on a skill badge on the scoreboard (the game's own) shows Marine skill in
+the game's Marine team color (teal, `kMarineTeamColorFloat`) and Alien skill in its Alien font
+color (orange, `kAlienFontColor`), the commander's too. Everything else stays white.
+
+- **Before the round** (and for anyone on neither team, at any time): every line, as the game
+  shows them. **Skill** is white when it is the average (a player on neither team), and in the
+  side's color when the game shows that side's skill there (a player on a team).
+- **During a round, a player on a team:** only their own side. The **Skill** line, which repeats
+  that number, and **Com Skill**, the average commander skill, are left out; **Com Tier** stays.
+- Bots and every other tooltip are unchanged. If the game's tooltip cannot be found (another mod
+  replaced it, or a game update renamed it), the client console says so once and the tooltip
+  stays as it is. Nothing to set up.
