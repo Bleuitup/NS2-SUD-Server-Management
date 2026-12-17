@@ -224,6 +224,7 @@ local function Load()
     SSM.HasPassword = function() return Password end
     dofile(kJoinPoolFile)
     dofile(kServerFile)
+    dofile("source/lua/SSM/TeamLock/Server.lua")
     Hooks.UpdateServer()   -- installs the chat hook
 end
 
@@ -486,8 +487,8 @@ check(SSM.IsAdmin(super.client) == true, "SuperAdmin is admin")
 check(SSM.IsAdmin(trusted.client) == true, "TrustedPlayer is admin (as before)")
 check(SSM.IsAdmin(member.client) == false, "SudAllow member is not admin")
 check(SSM.IsAdmin(nobody.client) == false, "nobody is not admin")
-Hooks.Console_sud_joinpool(member.client, "off")
-check(Has(member, "Only admins can switch the SUD Queue."), "SudAllow member cannot use sud_joinpool")
+Hooks.Console_sud_unlock(member.client)
+check(Has(member, "Only admins can lock or unlock the teams."), "SudAllow member cannot use sud_unlock (v1.9)")
 
 -- sud_allow / sud_disallow.
 Reset(kOn)

@@ -39,6 +39,7 @@ test/autoshuffle.lua               logic test for Auto Shuffle
 test/tournamentready.lua           logic test for the ready labels (client)
 test/afkoff.lua                    logic test for AFK off
 test/skilltooltip.lua              logic test for the skill badge tooltip (client)
+test/teamlock.lua                  logic test for the Team Lock
 source/ui/ssm_ready_icons.dds       tick and cross, 128x64 with mips (v1.81, cut from Improved Tooltips' sheet)
 output/                            Launch Pad build output, gitignored
 ```
@@ -480,23 +481,27 @@ reset to GitHub's on 2026-11-21 at the author's request; Lockteams' `release/2.2
 - **Lockteams is required** (author, 2026-11-21, after the first build ran without it): the pool
   only runs with Lockteams v2 loaded and enabled and its teams locked ("otherwise people can come
   and go all the time and mess it up"). `!joinq` is refused otherwise (`joinpool_no_lockteams`,
-  `joinpool_not_locked`). **Unlocked mid-round: kept, paused** (author's pick): members are told once
-  (`joinpool_unlocked`), a pending pair is cancelled, nobody is offered; locked again, they are told
-  (`joinpool_relocked`) and it runs. `LockState()` reads `Shine.Plugins.lockteamsv2`.
+  `joinpool_not_locked`). **v1.9 (author 2026-12-16): the lock is the switch,** "lockteams on =
+  sud queue is on and lockteams off = sud queue is totally off". Unlocked during a live round
+  (`WatchLock`): an announced fill is called off for everyone outside the pool
+  (`joinpool_uneven_unlocked`), then `ClearPool("joinpool_unlocked")` takes everyone out, told once,
+  pending pair cancelled; locked again it starts empty, nothing said. Before v1.9: kept and paused,
+  `joinpool_relocked` on relock (removed). `LockState()` = `SSM.TeamLock_State()` (see Team Lock;
+  it reads Lockteams V2 while that plugin runs).
 - **Lifting the lock for the joins:** the author's rule is "check its status, disable it, get them in, re-enable it".
-  Done on `Shine.Plugins.lockteamsv2.TeamLock` (false for the two joins, back to true after, even on
-  error), not its lock/unlock commands, which would announce both to the server.
+  `SSM.TeamLock_WithLifted(fn)` (v1.9; before, `Shine.Plugins.lockteamsv2.TeamLock` set by hand):
+  lifted for the joins, back after, even on error, silent.
 - **Normal joins, not forced:** `NS2Gamerules:JoinTeam(player, team)`. A forced join spawns the
   player at once (`ReplaceRespawnPlayer`); unforced, they go through the respawn queue like anyone
   joining mid-round. If the second join fails, the first is moved back (forced, to where it was).
 - **AFK kick:** queued players get `afkkick:ResetAFKTime` every 10 s, so Shine's kick-on-full
   never picks them while they wait. The `!readyq` deadline catches anyone who walked away.
 - **Commands:** `!joinq`, `!exitq`, `!listq`, `!readyq` (chat router; the author: "!exitq is more
-  language friendly"); `sud_joinpool on|off` (console), for the current round; **on by default**,
-  every round starts on (author's pick). Access: the server console and **every Shine admin**,
-  i.e. anyone with Shine user data (`Shine:GetUserData`), no group config needed (author:
-  "naturally Shine admins should have access"); on the 8v8 that includes the TrustedPlayer group.
-  Explicit Shine access to `sud_joinpool` also works.
+  language friendly"). `sud_joinpool on|off` (per round) was **removed in v1.9** (my proposal, the
+  author approved 2026-12-16): `!unlock` is the switch. `!okq` access is unchanged: the server
+  console and every Shine admin (`SSM.IsAdmin(client, "sud_joinpool")`: anyone with Shine user data
+  but SudAllow; author: "naturally Shine admins should have access"), on the 8v8 the TrustedPlayer
+  group too; explicit `sud_joinpool` access also works.
 - **Scoreboard:** queued players show `SUD Queue` in the status column of the spectator / ready
   room block (author's label). From v1.81b, while asked to ready (pair offer, uneven fill:
   `ReadyMark`), `SUD Queue - Ready` / `SUD Queue - Unready` (author 2026-12-07); the list is
@@ -818,9 +823,9 @@ talk off.
   and stops the watch (so an admin force start while a commander is out keeps all talk on: left
   as is, the author 2026-12-04, "I think it has NEVER happened"; tournamentmode stops its countdown
   on an empty chair, so only `sh_forceroundstart` gets there); a reset and replayed round is not watched. One line to everyone naming only
-  what changed (six texts); nothing changed: no line, logged. The lock is lifted on the plugin's
-  `TeamLock` flag (and `JoinAttempts` cleared, as its `UnlockTeams` does) without Lockteams' own
-  English-only line.
+  what changed (six texts); nothing changed: no line, logged. The lock is lifted and put back
+  quietly with `SSM.TeamLock_Unlock(true)` / `TeamLock_Lock(true)` (v1.9; before, on Lockteams V2's
+  `TeamLock` flag by hand), so only our line is said.
 
 ### How it works
 
@@ -840,6 +845,11 @@ talk off.
 ## Open threads (remind the author)
 
 - **v1.8 released 2026-12-06** (Workshop 05:41 UTC, tag `v1.8` on `f6b6d4c`), not yet tried in game: `!afkq` (see Saved Players), and Auto Shuffle waiting for an even, steady number of players (see Auto Shuffle; only the 8v8 has Auto Shuffle on). To see in game: the hand-over to the ready room (lifeform shown, spawn spot, the client's team), the `[AFK]` row, coming back with `!afkq` on locked teams, a takeover, the uneven fill picking it up.
+- **v1.9 built on `feat/v1.9`, not released** (2026-12-16, the author's request): Team Lock
+  (Lockteams V2 moved in), the SUD Queue off and emptied while the teams are unlocked,
+  `sud_joinpool` removed (see Team Lock). Description at 7,986 characters counted with CRLF (14
+  left); the Tik credit line "The team lock is based on Tik's [Shine] Lock Teams." approved by the author 2026-12-16. After publishing: Lockteams V2 off the 8v8
+  (and the 6v6 if it runs it), and a look at the 6v6's `SSM_TeamLock.json`.
 - **v1.83 published 2026-12-11, broken; v1.83a released 2026-12-11** (author confirmed both Workshop publishes; tags `v1.83` on `53df9b8`, `v1.83a` on `1498978`; 2026-12-11,
   the author's request): the skill badge tooltip in team colors, own side only during a round
   (see Skill tooltip). v1.83 on the 8v8 since the 17:17 UTC restart: all white, an error every
@@ -976,6 +986,44 @@ Parked or dropped (2026-11-16):
     the pick is by elo). Joiner already gone and team short: straight back in.
 - Reminder messages so players learn the commands (now there is `!help` to point them to).
 
+## Feature: Team Lock (`TeamLock/Server.lua`; v1.9)
+
+Tik's [Shine] Lock Teams, re-uploaded with fixes by the author as [Shine] Lockteams V2 (Workshop
+3730361484, repo `Shine-Lockteams`, live version 2.21 on `release/2.21`), moved into SSM on
+2026-12-16 at the author's request so the lock and the SUD Queue are one switch. The author
+approved my six answers: unlock empties the queue, relock starts empty; `sud_joinpool` removed;
+`!lock` / `!unlock` and `sud_lock` / `sud_unlock` for `SSM.IsAdmin(client, "sud_lock")` (TrustedPlayer
+yes, SudAllow no); V2's settings carried over in `SSM_TeamLock.json`, auto-lock on; V2 taken off
+the servers once v1.9 is live (Server Administration session, the author's OK there); a credit
+line for Tik in the description, "The team lock is based on Tik's [Shine] Lock Teams." (approved
+2026-12-16).
+
+- **Kept from V2 2.21:** refuses unforced joins to team 1/2 while locked (the `force` and Shine's
+  `shineForce` arguments of `NS2Gamerules:JoinTeam` both count as forced; Shine's hook passes the
+  same pair), `JoinSpamAttempts` (5) refusals within `JoinSpamWindow` (5) s move a non-spectator to
+  spectator with the game's unforced join, lock at `Started` (`AutoLockOnStart`, optionally only
+  with an admin online), unlock at `EndGame`, a round reset keeps the lock and says so
+  (`ResetReminder`; V2's `ResetLockMsg`), tries forgotten on unlock and disconnect.
+- **Changed:** SSM's voice (`[NS2 SUD]`; lines to everyone English, private ones per `!lang`);
+  the refusal line points to `!joinq` / F4 when `SSM.JoinPool_TakesPlayer` says the queue would
+  take them; bots let through (V2 refused them); off on Thunderdome unless `EnabledOnThunderdome`
+  (V2 had no rule; matches the SUD Queue, my pick, not asked); "admin online" is `SSM.IsAdmin`
+  (V2 used one `AdminGroup` name); V2's `ChatName`, `ChatMsg`, `JoinSpamSpectatorMsg` became texts.
+- **Stands down while Lockteams V2 is loaded and enabled** (my choice, so publishing v1.9 before
+  the plugin is taken off changes nothing): no own refusal, auto lock or reset line;
+  `TeamLock_State` reads V2's `TeamLock`; quiet lock/unlock and `WithLifted` set V2's flag (unlock
+  clears its `JoinAttempts`, as Auto Shuffle did); `sud_lock` / `sud_unlock` call its
+  `LockTeams` / `UnlockTeams`; the chat words do nothing (V2's own Shine commands answer); `EndGame`
+  leaves V2 to unlock itself.
+- **API:** `SSM.TeamLock_State()` ("missing" / "open" / "locked"), `TeamLock_Lock(quiet)`,
+  `TeamLock_Unlock(quiet)` (true when changed), `TeamLock_WithLifted(fn)` (pcall's results). Users:
+  the SUD Queue, Auto Shuffle (a commander leaving after the shuffle unlocks quietly and relocks).
+- Loaded last in `SSM/Server.lua`, so its `JoinTeam` wrap is the outermost and refuses before the
+  other features' wraps run (Saved Players' takeover, the Skill Requirement).
+- Not checked in game: everything; in particular the engine's join paths all going through
+  `NS2Gamerules:JoinTeam`, Shine's shuffles passing `shineForce`, and the 6v6 (which did not run V2,
+  as far as known) starting to lock its rounds with the defaults.
+
 ## Feature: AFK off (`AfkOff/Server.lua`; v1.81a)
 
 The author, 2026-12-06: "in passworded games disable AFK kicking and moving to spectator and what not, particularly if its paused", then "passworded games can be paused anyways"; asked about Thunderdome, picked "always" (not only while paused). On while `SSM.HasPassword()` or Thunderdome; `Enabled` (true) in `SSM_AfkOff.json`.
@@ -1061,7 +1109,7 @@ script `skilltip.ps1` in the session scratchpad).
   a map change, not after a restart, Thunderdome, the off switch), the round-start line, pause and
   resume with their chat lines, the per-team limit and round reset, pause on disconnect, and the
   game-chat fallback without Shine. Not the frozen world itself.
-- `lua test/joinpool.lua`: who is offered (sizes, held bodies, slots, limit and the far-apart rule), the gap maths with side offsets and commander skill, best pair and way round, the lines and the flash, `!ready`, the Lockteams requirement (missing, disabled, open), unlock mid-round (kept, paused, told once, pending pair cancelled) and re-lock, the Lockteams lift and restore, normal joins, the half-done undo, expiry, cancel on changed teams, the commands, round end, AFK shield, the admin switch, the round-start wait, Spanish, F4 (both hook orders, already in, every case where F4 stays as usual, other mods' moves, stale marks, ready room and team players, F4 joiners paired), the spectator hint (timing, who gets it, a new round, skipped while the pool cannot place anyone, the settings, Spanish), the uneven fill (trigger, messages, pick, approval, re-check, bodies, no admin, slots, every way it stops, one at a time), ready for the gap (v1.63: F4 and `!joinq` joiners ready, the 5 s window, queued-before players readying with F4 in both hook orders and in the ready room, no gap, `F4JoinsQueue` off, a held body, no admin, the log), the nominated commander out of the chair (v1.7a: by client, by NS2 ID, other team, none, older build, a broken entry), the over-limit flip, the queue lines and log, texts matching in three languages, v1.81 (passed-over line once per pick and to late readies, the pick's 30 s repeat, unlock during an announced search and before it, the 3 s ready room key grace after a gap fill and a pair, forced moves in the grace, players the queue did not place), v1.82 (status countdown, the all-ready flash and a newcomer during it, headings' status and sub line, self-approval, the reset notice, the F4 leaver not queued, the early `!okq` refusal). 432 checks.
+- `lua test/joinpool.lua`: who is offered (sizes, held bodies, slots, limit and the far-apart rule), the gap maths with side offsets and commander skill, best pair and way round, the lines and the flash, `!ready`, the lock requirement (open, no lock, own lock, Lockteams V2 disabled), unlock mid-round (v1.9: everyone out, told once, pending pair cancelled, relock empty) and re-lock, the lift and restore, normal joins, the half-done undo, expiry, cancel on changed teams, the commands, round end, AFK shield, the admin switch, the round-start wait, Spanish, F4 (both hook orders, already in, every case where F4 stays as usual, other mods' moves, stale marks, ready room and team players, F4 joiners paired), the spectator hint (timing, who gets it, a new round, skipped while the pool cannot place anyone, the settings, Spanish), the uneven fill (trigger, messages, pick, approval, re-check, bodies, no admin, slots, every way it stops, one at a time), ready for the gap (v1.63: F4 and `!joinq` joiners ready, the 5 s window, queued-before players readying with F4 in both hook orders and in the ready room, no gap, `F4JoinsQueue` off, a held body, no admin, the log), the nominated commander out of the chair (v1.7a: by client, by NS2 ID, other team, none, older build, a broken entry), the over-limit flip, the queue lines and log, texts matching in three languages, v1.81 (passed-over line once per pick and to late readies, the pick's 30 s repeat, unlock during an announced search and before it, the 3 s ready room key grace after a gap fill and a pair, forced moves in the grace, players the queue did not place), v1.82 (status countdown, the all-ready flash and a newcomer during it, headings' status and sub line, self-approval, the reset notice, the F4 leaver not queued, the early `!okq` refusal); v1.9: no `sud_joinpool`, `!help` lists `!lock`. 425 checks.
 - `lua test/savedplayers.lua`: who is kept, the held slot, Lockteams, taking over by joining
   (gear stays, name and stats follow the person), reconnecting straight back in with Spectator On
   Connect leaving them alone, `sud_swap` (access, commander rule, names, swap back with stats),
@@ -1095,6 +1143,7 @@ script `skilltip.ps1` in the session scratchpad).
   cap), whose ping is announced, the client's mutes (file, 6 h, telling the server), the ping shown,
   the shouts skipped, the menu's buttons next to other mods', Sud Allow by status, languages; mutes kept until unmuted (v1.82a: ours, old 6-hour ones, the game's voice and text through a stand-in Chat.lua, a wrapper, Chat.lua loading late, a replaced Chat.lua, no debug library). 129 checks.
 - `lua test/skilltooltip.lua` (v1.83): the lines shown off a team, in pregame and during a round (own side, last commander, no Skill or Com Skill), their colors, the three layers lining up line for line, the box sized from the whole text, bots, other tooltips, a wrapped text, another mod's wrapper, waiting for the class, the function not found, no debug library, our builder's error; v1.83a: the tier name through the scoreboard's own file-local ResolveLocalizedString (no global), an error logged once. 40 checks.
+- `lua test/teamlock.lua` (v1.9): defaults, round start and end, who is refused and who goes through (forced, Shine's force, bots, spectator and ready room), the lines in three languages and the queue hint, join spam (window, spectators, disconnect, the switch), the lift and an error in it, quiet lock and unlock, the reset reminder, auto lock settings, the commands and access, Thunderdome, the off switch, standing down for Lockteams V2 (state, lift, quiet, chat words, console, round end, reset, V2 disabled). 68 checks.
 - Real behavior has to be checked on a server (Launch Pad listen server with Shine loaded). No
   test-only console commands.
 
@@ -1115,6 +1164,6 @@ Dragon's NSL Mod is whitelisted and does the same, and Dragon is no longer aroun
 
 ## Versioning
 
-Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, released inside v1.62; v1.62 (the author's number): the Player Menu, released 2026-11-30; v1.63 (the author's number): whoever joins the SUD Queue during a gap is ready, F4 readies those queued before, released 2026-12-02; v1.7: Auto Shuffle, and all talk on at the move to the ready room, released 2026-12-03; v1.7a: the SUD Queue counts the nominated commander at commander skill out of the chair, and refuses pairs tipping a far-apart gap past the limit the other way, released 2026-12-04; v1.7b (the author's number): a commander leaving the chair after Auto Shuffle turns all talk back on and unlocks the teams until both chairs are taken again, held bodies let go after 2 minutes with nobody on the server, the SUD Queue limit defaulting to 95, released 2026-12-05; v1.8: `!afkq`, and Auto Shuffle only with an even, steady number of players, released 2026-12-06; v1.81 (the author's number): SUD Queue messages for passed-over players, the waiting pick and an unlock mid-search, a 3 s ready room key grace after placement, "the ready room key (default F4)" in player texts, Skill Requirement held/left log lines, the full !mycomm / !comm list in the console, the ready labels moved from Improved Tooltips, Auto Shuffle only with at least 12 players, `!noshuffle` any time before the shuffle, released 2026-12-06; v1.81a: no AFK warnings, moves or kicks in passworded and Thunderdome games, and Spectator On Connect off with a password, the SUD Queue's early `!okq`, 20 s timeout and backup ask, released 2026-12-07; v1.81b: the takeover spectator view fix, green action lines and on-screen headings in the SUD Queue, Ready / Unready on the scoreboard, released 2026-12-07; v1.82: `!afkq` and the ready room key to spectator, the SUD Queue's 25 s search with a status line, pairs at 1v1 to 7v7, released 2026-12-07; v1.82a: mutes kept until unmuted, the Sud Allow admin menu buttons fixed, and no free IP from a kept marine body, released 2026-12-11; v1.83: the skill badge tooltip in team colors, own side only during a round, published 2026-12-11 but broken in game; v1.83a: its tier name lookup fixed and errors logged once, released 2026-12-11). Tag
+Letter steps for fixes to existing features (v1.0 -> v1.0a -> v1.0b), the author's choice; new features step the number (v1.1: Spectator On Connect, Commander Match, !help, !lang - agreed 2026-11-19; v1.2: pause and saved players; v1.3: Join Pool, agreed 2026-11-21; v1.3a: round-start wait; v1.3b: Spectator On Connect, Commander Match and Join Pool off on Thunderdome; v1.3c: `!readyq`, only living players kept, `[D/C]` scoreboard entry; v1.4: All Talk, released 2026-11-26; v1.5: F4 joins the pool, spectator hint, "SUD Queue" in chat, commanders not kept in public games, !mycomm and !comm, released 2026-11-27 (the Workshop change note says "V 1.6"; the build is v1.5); v1.6: Skill Requirement, and SSM.IsAdmin leaving out the allow group, released 2026-11-27 (change note "V 1.6 (for real_final_final_V3)"); v1.61a (the author's number): uneven teams filled from the Join Pool with an admin's `!okq`, pool joins logged, and the Skill Requirement's map-load log line, released inside v1.62; v1.62 (the author's number): the Player Menu, released 2026-11-30; v1.63 (the author's number): whoever joins the SUD Queue during a gap is ready, F4 readies those queued before, released 2026-12-02; v1.7: Auto Shuffle, and all talk on at the move to the ready room, released 2026-12-03; v1.7a: the SUD Queue counts the nominated commander at commander skill out of the chair, and refuses pairs tipping a far-apart gap past the limit the other way, released 2026-12-04; v1.7b (the author's number): a commander leaving the chair after Auto Shuffle turns all talk back on and unlocks the teams until both chairs are taken again, held bodies let go after 2 minutes with nobody on the server, the SUD Queue limit defaulting to 95, released 2026-12-05; v1.8: `!afkq`, and Auto Shuffle only with an even, steady number of players, released 2026-12-06; v1.81 (the author's number): SUD Queue messages for passed-over players, the waiting pick and an unlock mid-search, a 3 s ready room key grace after placement, "the ready room key (default F4)" in player texts, Skill Requirement held/left log lines, the full !mycomm / !comm list in the console, the ready labels moved from Improved Tooltips, Auto Shuffle only with at least 12 players, `!noshuffle` any time before the shuffle, released 2026-12-06; v1.81a: no AFK warnings, moves or kicks in passworded and Thunderdome games, and Spectator On Connect off with a password, the SUD Queue's early `!okq`, 20 s timeout and backup ask, released 2026-12-07; v1.81b: the takeover spectator view fix, green action lines and on-screen headings in the SUD Queue, Ready / Unready on the scoreboard, released 2026-12-07; v1.82: `!afkq` and the ready room key to spectator, the SUD Queue's 25 s search with a status line, pairs at 1v1 to 7v7, released 2026-12-07; v1.82a: mutes kept until unmuted, the Sud Allow admin menu buttons fixed, and no free IP from a kept marine body, released 2026-12-11; v1.83: the skill badge tooltip in team colors, own side only during a round, published 2026-12-11 but broken in game; v1.83a: its tier name lookup fixed and errors logged once, released 2026-12-11; v1.9: Team Lock, the SUD Queue off while the teams are unlocked, `sud_joinpool` removed, not released yet). Tag
 `vX.Y` (annotated, `"vX.Y - Workshop release"`) only after the author says the Workshop publish
 is live.

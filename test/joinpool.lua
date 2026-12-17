@@ -7,6 +7,9 @@
 
 local kSharedFiles = { "source/lua/SSM/Messages.lua", "source/lua/SSM/Strings.lua", "source/lua/SSM/Commands.lua" }
 local kServerFile = "source/lua/SSM/JoinPool/Server.lua"
+-- v1.9: SSM's own lock. With the Lockteams V2 stand-in below enabled it stands down and drives
+-- that one, so the older checks read as before.
+local kTeamLockFile = "source/lua/SSM/TeamLock/Server.lua"
 
 local failures, passes = 0, 0
 local function check(condition, label)
@@ -188,7 +191,7 @@ local function Reset(defaults, config)
     SSM = nil
     NS2Gamerules.JoinTeam = BaseJoinTeam
     for _, file in ipairs(kSharedFiles) do dofile(file) end
-    dofile(kServerFile)
+    dofile(kServerFile); dofile(kTeamLockFile)
     Hooks.UpdateServer()   -- installs the chat hook
 end
 
@@ -276,22 +279,37 @@ check(#OnTeam(kTeam1Index) == 7 and #OnTeam(kTeam2Index) == 7, "now 7v7")
 check(#SSM.JoinPool_GetPool() == 0, "pool empty after placing")
 check(Has(other, "joined Marines and"), "done line to everyone")
 
--- Lockteams required: not loaded, or teams not locked, and !joinq is refused.
+-- The lock required: teams not locked, or no lock at all, and !joinq is refused.
 Reset(); m, a = Teams(6)
-Shine.Plugins.lockteamsv2 = nil
+LockTeams.TeamLock = false
 p1 = NewPlayer("P1", kSpectatorIndex, 1000)
 Say(p1, "!joinq")
-check(Has(p1, "needs Lockteams") and #SSM.JoinPool_GetPool() == 0, "no Lockteams: refused")
-Shine.Plugins.lockteamsv2 = LockTeams
-LockTeams.Enabled = false
-Say(p1, "!joinq")
-check(#SSM.JoinPool_GetPool() == 0, "Lockteams disabled: refused")
-LockTeams.Enabled = true
-LockTeams.TeamLock = false
-Say(p1, "!joinq")
 check(Has(p1, "teams are not locked") and #SSM.JoinPool_GetPool() == 0, "teams open: refused")
+-- v1.9: without Lockteams V2, SSM's own lock decides.
+Shine.Plugins.lockteamsv2 = nil
+Notified = {}
+Say(p1, "!joinq")
+check(Has(p1, "teams are not locked") and #SSM.JoinPool_GetPool() == 0, "own lock, open: refused (v1.9)")
+LockTeams.Enabled = false
+Shine.Plugins.lockteamsv2 = LockTeams
+Say(p1, "!joinq")
+check(#SSM.JoinPool_GetPool() == 0, "Lockteams V2 disabled, own lock open: refused")
+SSM.TeamLock_Lock(true)
+Say(p1, "!joinq")
+check(#SSM.JoinPool_GetPool() == 1, "own lock locked: taken (v1.9)")
+Say(p1, "!exitq")
+LockTeams.Enabled = true
+Files["SSM_TeamLock.json"] = { Enabled = false }
+Shine.Plugins.lockteamsv2 = nil
+dofile(kTeamLockFile)
+Notified = {}
+Say(p1, "!joinq")
+check(Has(p1, "needs the team lock") and #SSM.JoinPool_GetPool() == 0, "no lock on the server: refused")
+Files["SSM_TeamLock.json"] = nil
+Shine.Plugins.lockteamsv2 = LockTeams
 
--- Unlocked mid-round: pool kept and paused, pending pair cancelled, told once; locked again: runs.
+-- Unlocked mid-round (v1.9: "lockteams off = sud queue is totally off"): everyone taken out and
+-- told once, the pending pair cancelled; locked again, it starts empty and runs.
 Reset(); m, a = Teams(6)
 p1 = NewPlayer("P1", kSpectatorIndex, 1000); p2 = NewPlayer("P2", kSpectatorIndex, 1000)
 Say(p1, "!joinq"); Say(p2, "!joinq"); Run(1.5)
@@ -299,17 +317,24 @@ check(SSM.JoinPool_GetProposal() ~= nil, "locked: offered")
 LockTeams.TeamLock = false
 Run(1.5)
 check(SSM.JoinPool_GetProposal() == nil, "unlocked: pending pair cancelled")
-check(#SSM.JoinPool_GetPool() == 2, "unlocked: pool kept")
-check(Has(p1, "SUD Queue is paused") and Has(p2, "SUD Queue is paused"), "unlocked: members told")
+check(#SSM.JoinPool_GetPool() == 0, "unlocked: everyone taken out (v1.9)")
+check(Has(p1, "The teams were unlocked, so the SUD Queue is off and you are no longer in it.")
+    and Has(p2, "the SUD Queue is off"), "unlocked: members told")
 Run(5)
-local pausedLines = 0
-for _, text in ipairs(TextsTo(p1)) do if text:find("paused", 1, true) then pausedLines = pausedLines + 1 end end
-check(pausedLines == 1 and SSM.JoinPool_GetProposal() == nil, "unlocked: told once, nobody offered")
+local offLines = 0
+for _, text in ipairs(TextsTo(p1)) do if text:find("SUD Queue is off", 1, true) then offLines = offLines + 1 end end
+check(offLines == 1 and SSM.JoinPool_GetProposal() == nil, "unlocked: told once, nobody offered")
 Say(p1, "!readyq")
 check(#Joins == 0, "unlocked: !readyq does nothing")
 LockTeams.TeamLock = true
 Run(1.5)
-check(Has(p1, "locked again") and SSM.JoinPool_GetProposal() ~= nil, "locked again: running and offered")
+check(#SSM.JoinPool_GetPool() == 0 and SSM.JoinPool_GetProposal() == nil, "locked again: starts empty")
+Say(p1, "!joinq"); Say(p2, "!joinq"); Run(1.5)
+check(SSM.JoinPool_GetProposal() ~= nil, "locked again: !joinq works and they are offered")
+Reset(); m, a = Teams(6)
+LockTeams.TeamLock = false; Run(1.5); LockTeams.TeamLock = true; Run(1.5)
+p1 = NewPlayer("P1", kSpectatorIndex, 1000)
+check(not Has(p1, "SUD Queue is off"), "unlocked with nobody queued: nothing said")
 
 -- Orientation and gap maths: marines average 1050, aliens 1000 (gap +50). Joiners 1400 and 600.
 -- Strong one to aliens: (6*1050+600)/7 - (6*1000+1400)/7 = 6900/7 - 7400/7 = -71.4 (allowed).
@@ -504,29 +529,12 @@ p1 = NewPlayer("P1", kSpectatorIndex, 1000)
 Say(p1, "!joinq"); Run(11)
 check((AFKResets[p1.client] or 0) >= 1, "queued player shielded from AFK kick")
 
--- Admin switch.
+-- The per-round switch is gone (v1.9): the team lock is the switch.
 Reset(); m, a = Teams(6)
-p1 = NewPlayer("P1", kSpectatorIndex, 1000); local admin = NewPlayer("Admin", kSpectatorIndex, 1000)
-Say(p1, "!joinq")
-Hooks.Console_sud_joinpool(p1.client, "off")
-check(Has(p1, "Only admins"), "non-admin refused")
-Admins[admin.client] = true
-Hooks.Console_sud_joinpool(admin.client, "off")
-check(#SSM.JoinPool_GetPool() == 0 and Has(p1, "switched off for this round"), "admin off clears the pool")
-Say(p1, "!joinq"); check(Has(p1, "switched off"), "joinq while off")
-Hooks.Console_sud_joinpool(nil, "on")
-Say(p1, "!joinq"); check(#SSM.JoinPool_GetPool() == 1, "server console switches it back on")
-Hooks.Console_sud_joinpool(admin.client, "off")
-NS2Gamerules.ResetGame(Gamerules)
-Say(p1, "!joinq"); check(#SSM.JoinPool_GetPool() == 1, "new round: on again")
-
--- Any Shine admin (in a Shine user group) can use it without being given sud_joinpool.
-Reset(); m, a = Teams(6)
-local trusted = NewPlayer("Trusted", kSpectatorIndex, 1000)
-ShineUsers = { [trusted.client] = { Group = "TrustedPlayer" } }
-Hooks.Console_sud_joinpool(trusted.client, "off")
-check(Has(trusted, "switched the SUD Queue off"), "Shine admin without explicit access switches it")
-ShineUsers = {}
+check(Hooks.Console_sud_joinpool == nil, "no sud_joinpool command (v1.9)")
+local helpLines = table.concat(SSM_GetCommandLines("en"), "\n")
+check(not helpLines:find("sud_joinpool", 1, true) and helpLines:find("!lock", 1, true) ~= nil,
+    "!help lists !lock, not sud_joinpool")
 
 -- Round-start wait (default 30 s): !joinq works at once, no pair before 30 s, then the best pair.
 Reset(true)
@@ -568,24 +576,19 @@ local before = #TextsTo(p1)
 check(Say(p1, "!ready") == nil and #TextsTo(p1) == before, "!ready: not swallowed, no reply")
 check(Say(m[1], "!ready") == nil, "a commander's !ready passes through")
 
--- Thunderdome: off by default, on with EnabledOnThunderdome or an admin's sud_joinpool on.
+-- Thunderdome: off by default, on with EnabledOnThunderdome.
 Reset(); m, a = Teams(6)
 Shared.GetThunderdomeEnabled = function() return true end
 check(Files["SSM_JoinPool.json"].EnabledOnThunderdome == false, "config written with EnabledOnThunderdome false")
 p1 = NewPlayer("P1", kSpectatorIndex, 1000); p2 = NewPlayer("P2", kSpectatorIndex, 1000)
 Say(p1, "!joinq")
 check(Has(p1, "off on Thunderdome games") and #SSM.JoinPool_GetPool() == 0, "Thunderdome: !joinq refused")
-local tdAdmin = NewPlayer("TDAdmin", kSpectatorIndex, 1000)
-Admins[tdAdmin.client] = true
-Hooks.Console_sud_joinpool(tdAdmin.client, "on")
-Say(p1, "!joinq"); Say(p2, "!joinq"); Run(1.5)
-check(#SSM.JoinPool_GetPool() == 2 and SSM.JoinPool_GetProposal() ~= nil, "Thunderdome: an admin's on works for the round")
 -- The setting: reload the server file with it on.
 Reset(); m, a = Teams(6)
 Files["SSM_JoinPool.json"] = { OfferDelaySeconds = 0, EnabledOnThunderdome = true }
 SSM = nil
 for _, file in ipairs(kSharedFiles) do dofile(file) end
-dofile(kServerFile)
+dofile(kServerFile); dofile(kTeamLockFile)
 Hooks.UpdateServer()
 p1 = NewPlayer("P1", kSpectatorIndex, 1000)
 Say(p1, "!joinq")
@@ -652,19 +655,14 @@ local function UsualF4(label, setup, teardown)
 end
 UsualF4("teams unlocked: F4 goes to the ready room", function() LockTeams.TeamLock = false end)
 UsualF4("round not live: F4 goes to the ready room", function() Started = false end)
-UsualF4("pool off this round: F4 goes to the ready room", function()
-    local admin = NewPlayer("Admin", kSpectatorIndex, 1000)
-    Admins[admin.client] = true
-    Hooks.Console_sud_joinpool(admin.client, "off")
-end)
-UsualF4("Lockteams missing: F4 goes to the ready room",
+UsualF4("Lockteams V2 disabled, own lock open: F4 goes to the ready room",
     function() LockTeams.Enabled = false end, function() LockTeams.Enabled = true end)
 UsualF4("F4JoinsQueue false: F4 goes to the ready room", function()
     Files["SSM_JoinPool.json"] = { OfferDelaySeconds = 0, F4JoinsQueue = false }
     SSM = nil
     NS2Gamerules.JoinTeam = BaseJoinTeam
     for _, file in ipairs(kSharedFiles) do dofile(file) end
-    dofile(kServerFile)
+    dofile(kServerFile); dofile(kTeamLockFile)
     Hooks.UpdateServer()
 end)
 
@@ -764,11 +762,6 @@ NoHint("8v8: no hint", function() NewPlayer("M7", kTeam1Index, 1000); NewPlayer(
     NewPlayer("M8", kTeam1Index, 1000); NewPlayer("A8", kTeam2Index, 1000) end)
 NoHint("uneven teams: no hint", function() m[1].team = kSpectatorIndex end)
 NoHint("held body on a team: no hint", function() m[1].client.virtual = true end)
-NoHint("pool off this round: no hint", function()
-    local admin = NewPlayer("Admin", kTeamReadyRoom, 1000)
-    Admins[admin.client] = true
-    Hooks.Console_sud_joinpool(admin.client, "off")
-end)
 local unlockedSpec = NoHint("unlocked at 30 s: skipped", function() LockTeams.TeamLock = false end)
 LockTeams.TeamLock = true
 Run(58)
@@ -783,7 +776,7 @@ local function Reload(config)
     SSM = nil
     NS2Gamerules.JoinTeam = BaseJoinTeam
     for _, file in ipairs(kSharedFiles) do dofile(file) end
-    dofile(kServerFile)
+    dofile(kServerFile); dofile(kTeamLockFile)
     Hooks.UpdateServer()
 end
 Reset(); m, a = Teams(6)
@@ -1051,7 +1044,6 @@ local function Stops(label, change, undo)
 end
 Stops("teams unlocked", function() LockTeams.TeamLock = false end, function() LockTeams.TeamLock = true end)
 Stops("round over", function() Started = false end, function() Started = true end)
-Stops("sud_joinpool off", function() Hooks.Console_sud_joinpool(Admin.client, "off") end, function() end)
 Stops("paused", function() SSMPause_GetIsGamePaused = function() return true end end, function() SSMPause_GetIsGamePaused = nil end)
 Stops("pausing", function() SSMPause_GetIsGamePausing = function() return true end end, function() SSMPause_GetIsGamePausing = nil end)
 Stops("Thunderdome", function() Shared.GetThunderdomeEnabled = function() return true end end, function() Shared.GetThunderdomeEnabled = nil end)
@@ -1352,23 +1344,25 @@ check(Shown().name == "Near" and Has(later, "Near is a closer elo match for Mari
 local unready = NewPlayer("Unready", kSpectatorIndex, 2000)
 check(not Has(unready, "picked instead"), "not queued: not told")
 
--- v1.81: teams unlocked during an announced search: everyone not queued is told it is paused.
+-- Teams unlocked during an announced search (v1.81, v1.9): everyone not queued is told the search
+-- stopped; the queue is emptied and gets its own line.
 Short(8)
 p1 = NewPlayer("P1", kSpectatorIndex, 1000); watcher = NewPlayer("Watcher", kSpectatorIndex, 1000)
 Say(p1, "!joinq"); Run(7.5)
 check(Has(m[1], "is working on it"), "search announced")
 LockTeams.TeamLock = false; Run(1)
-check(Has(m[1], "The teams were unlocked, so the search for a player for Marines is paused until they are locked again.")
-    and Has(watcher, "the search for a player for Marines is paused"), "unlock: everyone told the search is paused")
-check(not Has(p1, "the search for a player") and Has(p1, "The SUD Queue is paused"), "the queue gets its own line instead")
-check(not U(), "fill stopped")
+check(Has(m[1], "The teams were unlocked, so the SUD Queue stopped looking for a player for Marines.")
+    and Has(watcher, "stopped looking for a player for Marines"), "unlock: everyone told the search stopped")
+check(not Has(p1, "stopped looking") and Has(p1, "the SUD Queue is off and you are no longer in it"),
+    "the queue gets its own line instead")
+check(not U() and #SSM.JoinPool_GetPool() == 0, "fill stopped, queue emptied")
 Run(5)
-check(Count(m[1], "the search for a player") == 1, "told once")
+check(Count(m[1], "stopped looking") == 1, "told once")
 Short(8)
 p1 = NewPlayer("P1", kSpectatorIndex, 1000)
 Say(p1, "!joinq"); Run(3)
 LockTeams.TeamLock = false; Run(1)
-check(not Has(m[1], "the search for a player"), "unlock before the announcement: nothing to take back")
+check(not Has(m[1], "stopped looking"), "unlock before the announcement: nothing to take back")
 
 -- v1.81: the ready room key does nothing for 3 s after the SUD Queue places someone.
 Short(8)

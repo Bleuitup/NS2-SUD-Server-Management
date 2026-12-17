@@ -28,7 +28,8 @@
 --
 -- A commander backing out (v1.7b, the author's pick 2026-12-04): after the shuffle and before the
 -- round starts, once both chairs have been taken, a team without a commander for kStepOutSeconds
--- turns all talk back on and lifts Lockteams v2's lock if the teams are locked, so the players can
+-- turns all talk back on and lifts the team lock (v1.9: SSM's Team Lock, or Lockteams V2 while a
+-- server runs it) if the teams are locked, so the players can
 -- sort it out. The teams stay as they are. When both chairs are taken again, all talk goes off and
 -- the lock goes back on, each only if the mod changed it. No second shuffle. The same after a vote
 -- or an admin shuffled the teams during the counter.
@@ -157,12 +158,13 @@ local function AllTalkOff()
     end
 end
 
--- Lockteams v2, if it is loaded and enabled.
-local function GetLockTeams()
-    local lockTeams = Shine and Shine.Plugins and Shine.Plugins.lockteamsv2
-    if lockTeams and lockTeams.Enabled then
-        return lockTeams
-    end
+-- The team lock, quietly (ours says what changed). True when it changed.
+local function Unlock()
+    return SSM.TeamLock_Unlock ~= nil and SSM.TeamLock_Unlock(true) == true
+end
+
+local function Relock()
+    return SSM.TeamLock_Lock ~= nil and SSM.TeamLock_Lock(true) == true
 end
 
 local function ResetStepOut()
@@ -196,15 +198,7 @@ local function StepOut()
     -- Marked first: an error must not be repeated every check.
     steppedOut = true
     talkByUs = SSM.AllTalkOn ~= nil and SSM.AllTalkOn("a commander left the chair") == true
-    local lockTeams = GetLockTeams()
-    if lockTeams and lockTeams.TeamLock then
-        -- The plugin's flag, as its unlock does, without its English-only line: ours says it.
-        lockTeams.TeamLock = false
-        if type(lockTeams.JoinAttempts) == "table" then
-            lockTeams.JoinAttempts = {}
-        end
-        lockByUs = true
-    end
+    lockByUs = Unlock()
     SayChange("autoshuffle_out", talkByUs, lockByUs)
     Log("a commander left the chair after the shuffle" .. Changes(talkByUs, lockByUs, "all talk on", "teams unlocked"))
 end
@@ -212,10 +206,8 @@ end
 local function BothBack()
     local talk = talkByUs and SSM.AllTalkOff ~= nil and SSM.AllTalkOff("both commanders back") == true
     local lock = false
-    local lockTeams = GetLockTeams()
-    if lockByUs and lockTeams and not lockTeams.TeamLock then
-        lockTeams.TeamLock = true
-        lock = true
+    if lockByUs then
+        lock = Relock()
     end
     steppedOut, talkByUs, lockByUs = false, false, false
     SayChange("autoshuffle_back", talk, lock)

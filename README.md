@@ -234,7 +234,7 @@ On every server, ported from Dragon's NSL Mod.
 - The body, with its gear and resources, stays where it is; the person moves. Scoreboard stats
   and Hive skill go with the person.
 - A disconnected player's body keeps its player slot, so the player cap holds: the only way to
-  use that slot is to take the body over. Lockteams still blocks joining; `sud_swap` works on
+  use that slot is to take the body over. The team lock still blocks joining; `sud_swap` works on
   locked teams.
 - Bodies nobody took are removed when the round resets, or once nobody is on the server for 2
   minutes.
@@ -318,10 +318,11 @@ During a live round with locked teams, players waiting to get in no longer need 
   pair or a gap fill), their ready room key (F4) does nothing and they are told so once. A habit
   press, or a key still held, no longer throws them off the team they just got. Forced moves (an
   admin's, `!afkq`) still work.
-- **Needs Lockteams, with the teams locked.** Without a lock people come and go freely and break
-  the pairing, so `!joinq` is refused unless [Shine] Lockteams V2 is running and the teams are
-  locked. If an admin unlocks the teams mid-round, the pool keeps everyone but pauses (they are told
-  once, and a pair waiting on `!readyq` is cancelled) until the teams are locked again.
+- **The team lock is the switch** (v1.9). Without a lock people come and go freely and break the
+  pairing, so `!joinq` is refused unless the teams are locked (see Team lock). If the teams are
+  unlocked mid-round, the SUD Queue is off: everyone in it is taken out and told once, a pair
+  waiting on `!readyq` is cancelled, and a short-team search ends. Locked again, it starts empty.
+  (Until v1.9 it kept everyone and paused, and needed [Shine] Lockteams V2.)
 - **Not before 30 seconds into the round.** `!joinq` works from the start, but the first pair is only picked 30 seconds in, from everyone who asked by then, so it is not a race to type `!joinq` first. Players who join the pool earlier are told how long is left.
 - Whoever does not type `!readyq` in time leaves the pool; whoever did stays and can be paired again.
 - The command is `!readyq`, not `!ready`, so it never mixes with Shine's tournament mode ready-up
@@ -334,9 +335,8 @@ During a live round with locked teams, players waiting to get in no longer need 
 - The pool empties when the round ends. A round reset empties it too, and from v1.82 tells those
   in it so. Players in it are not kicked by Shine's AFK kick while they
   wait; the 30-second `!readyq` deadline catches anyone who walked away.
-- It is on by default. **`sud_joinpool off`** / **`on`** in the console switches it for the rest of
-  the round; the next round starts on again. The server console and every Shine admin (anyone in
-  a Shine user group) can use it, with no config change.
+- `sud_joinpool on|off`, the per-round switch, is gone from v1.9: `!unlock` switches the SUD
+  Queue off for the rest of the round instead.
 
 ### Uneven teams
 
@@ -376,7 +376,7 @@ whether someone crashed or left:
   and how.
 - The ready player who leaves the smallest difference between the team averages is picked. The
   limit does not apply. Admins see who it is and the difference after they join.
-- **`!okq`** from any one admin (everyone who can use `sud_joinpool`, on either team) lets them in,
+- **`!okq`** from any one admin (anyone in a Shine user group but SudAllow, on either team) lets them in,
   as a normal join with the lock lifted for it. If the pick or the difference changed since it was
   shown, it is shown again and needs another `!okq`. No answer leaves the place open; the line
   repeats every 30 seconds. From v1.81 the pick is also told every 30 seconds that they are still
@@ -418,7 +418,7 @@ whether someone crashed or left:
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `Enabled` | `true` | `false`: the join pool is off |
-| `EnabledOnThunderdome` | `false` | `true` also runs it on Thunderdome games; an admin's `sud_joinpool on` turns it on there for one round |
+| `EnabledOnThunderdome` | `false` | `true` also runs it on Thunderdome games (the team lock needs its own `EnabledOnThunderdome` too) |
 | `MaxDifference` | `95` | largest team-average difference a pair may leave (75 until v1.7b; a server file that already has a value keeps it) |
 | `ReadySeconds` | `30` | time the pair has to type `!readyq` |
 | `OfferDelaySeconds` | `30` | no pair is offered before this many seconds into the round, so the best pair of everyone who asked is picked, not the first two |
@@ -432,6 +432,41 @@ whether someone crashed or left:
 | `UnevenAllReadySeconds` | `2` | how long "All specs are ready" shows before the pick when the search ends early (v1.82) |
 | `UnevenRepeatSeconds` | `30` | how often the admins' line and the calls for players repeat |
 | `UnevenAutoSeconds` | `20` | with no `!okq` in this many seconds, the pick joins on their own if the difference after is within `MaxDifference` and they take over no `[D/C]` body; `0`: always wait for an admin (v1.81a) |
+
+## Team lock
+
+New in v1.9: Tik's [Shine] Lock Teams (re-uploaded with fixes as [Shine] Lockteams V2) moved into
+SSM, so the lock and the SUD Queue are one switch. During a live round, teams locked = the SUD
+Queue runs; teams unlocked = the SUD Queue is off and empty.
+
+- **Locked when a round starts, unlocked when it ends.** A round reset keeps the lock (a reset is
+  usually the same match replayed) and says "Teams are still locked." Each change is one line to
+  everyone.
+- **While locked, nobody joins Marines or Aliens on their own.** The player gets a private line;
+  when the SUD Queue would take them, it says to press F4 or type `!joinq`. Forced moves still
+  work: an admin's `sh_setteam`, shuffles, `sud_swap`, `!afkq`, and the SUD Queue's own joins.
+  Bots are let through.
+- **Five tries within five seconds** from the ready room move the player to spectator.
+- **`!lock`** / **`!unlock`** in chat, **`sud_lock`** / **`sud_unlock`** in the console: admins
+  (anyone in a Shine user group but SudAllow, or with `sud_lock` access) and the server console.
+- **Not on Thunderdome games** unless `EnabledOnThunderdome`.
+- **Lockteams V2 still loaded and enabled:** SSM's lock stands down and works through that plugin
+  instead (the SUD Queue and Auto Shuffle read and lift its lock; its own `!lock` / `!unlock`
+  answer; `sud_lock` / `sud_unlock` drive it). So SSM v1.9 can go live before the plugin is taken
+  off a server. Take it off afterwards: with both, there are two sets of lines and settings.
+
+Settings in `config://SSM_TeamLock.json` (written on first run):
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `Enabled` | `true` | `false`: no team lock (and so no SUD Queue) |
+| `AutoLockOnStart` | `true` | lock when a round starts |
+| `AutoLockOnlyWhenAdminOnline` | `false` | `true`: only auto-lock with an admin online |
+| `EnabledOnThunderdome` | `false` | `true` also locks on Thunderdome games |
+| `JoinSpamAttempts` | `5` | refused tries that move a ready-room player to spectator; `0` never |
+| `JoinSpamWindow` | `5` | seconds those tries are counted over |
+| `MoveSpamJoinersToSpectator` | `true` | `false`: never move them |
+| `ResetReminder` | `true` | say "Teams are still locked." after a round reset |
 
 ## All talk
 
@@ -485,8 +520,8 @@ teams are shuffled with Shine's shuffle plugin (`voterandom` or `voterandomv2`).
 - If the teams are shuffled while the counter runs (a vote or an admin), it does not shuffle again but
   still turns all talk off.
 - If a commander leaves the chair after the shuffle and before the round starts (v1.7b), and that team
-  has no commander for 3 seconds, all talk goes back on and the teams are unlocked if Lockteams v2
-  has them locked, so players can sort it out. The teams stay as they are. When both chairs are taken
+  has no commander for 3 seconds, all talk goes back on and the teams are unlocked if they are
+  locked, so players can sort it out. The teams stay as they are. When both chairs are taken
   again, all talk goes off and the teams are locked again, each only if the mod changed it, and
   nothing is shuffled again. Everyone gets a line each time. This starts once both chairs have been
   taken after the shuffle, and ends when the round starts.

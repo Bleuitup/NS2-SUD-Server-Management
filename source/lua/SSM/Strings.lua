@@ -265,10 +265,6 @@ en.cmd_ready = "Confirm when the SUD Queue asks you to. When a team is short, th
 es.cmd_ready = "Confirmar cuando la SUD Queue lo pida. Si falta un jugador en un equipo, la tecla de sala de espera (F4 por defecto) hace lo mismo"
 pt.cmd_ready = "Confirmar quando a SUD Queue pedir. Se faltar um jogador num time, a tecla da sala de espera (F4 por padrão) faz o mesmo"
 
-en.cmd_sud_joinpool = "sud_joinpool on|off: switch the SUD Queue on or off for this round (admins)"
-es.cmd_sud_joinpool = "sud_joinpool on|off: activar o desactivar la SUD Queue en esta partida (admins)"
-pt.cmd_sud_joinpool = "sud_joinpool on|off: ligar ou desligar a SUD Queue nesta partida (admins)"
-
 en.joinpool_off = "The SUD Queue is switched off."
 es.joinpool_off = "La SUD Queue está desactivada."
 pt.joinpool_off = "A SUD Queue está desligada."
@@ -285,21 +281,17 @@ en.joinpool_on_team = "You are already on a team."
 es.joinpool_on_team = "Ya está en un equipo."
 pt.joinpool_on_team = "Você já está em um time."
 
-en.joinpool_no_lockteams = "The SUD Queue needs Lockteams, which is not running on this server."
-es.joinpool_no_lockteams = "La SUD Queue necesita Lockteams, que no está activo en este servidor."
-pt.joinpool_no_lockteams = "A SUD Queue precisa do Lockteams, que não está ativo neste servidor."
+en.joinpool_no_lockteams = "The SUD Queue needs the team lock, which is off on this server."
+es.joinpool_no_lockteams = "La SUD Queue necesita el bloqueo de equipos, que está desactivado en este servidor."
+pt.joinpool_no_lockteams = "A SUD Queue precisa da trava de times, que está desligada neste servidor."
 
 en.joinpool_not_locked = "The teams are not locked, so you can join a team directly. The SUD Queue only runs while the teams are locked."
 es.joinpool_not_locked = "Los equipos no están bloqueados, así que se puede entrar a un equipo directamente. La SUD Queue solo funciona con los equipos bloqueados."
 pt.joinpool_not_locked = "Os times não estão travados, então dá para entrar em um time direto. A SUD Queue só funciona com os times travados."
 
-en.joinpool_unlocked = "The teams were unlocked, so you can join a team directly. The SUD Queue is paused until they are locked again; you keep your place."
-es.joinpool_unlocked = "Se desbloquearon los equipos, así que se puede entrar a un equipo directamente. La SUD Queue queda en pausa hasta que se vuelvan a bloquear; el lugar se mantiene."
-pt.joinpool_unlocked = "Os times foram destravados, então dá para entrar em um time direto. A SUD Queue fica pausada até travarem de novo; você mantém o lugar."
-
-en.joinpool_relocked = "The teams are locked again, so the SUD Queue is running again."
-es.joinpool_relocked = "Los equipos se volvieron a bloquear, así que la SUD Queue funciona otra vez."
-pt.joinpool_relocked = "Os times foram travados de novo, então a SUD Queue voltou a funcionar."
+en.joinpool_unlocked = "The teams were unlocked, so the SUD Queue is off and you are no longer in it. You can join a team directly."
+es.joinpool_unlocked = "Se desbloquearon los equipos, así que la SUD Queue está desactivada y ya no está en ella. Se puede entrar a un equipo directamente."
+pt.joinpool_unlocked = "Os times foram destravados, então a SUD Queue está desligada e você não está mais nela. Dá para entrar em um time direto."
 
 en.joinpool_already ="You are already in the SUD Queue (%d waiting)."
 es.joinpool_already = "Ya está en la SUD Queue (%d esperando)."
@@ -393,26 +385,6 @@ pt.joinpool_partner_left = "O outro jogador saiu da SUD Queue. Você continua ne
 en.joinpool_round_over = "The round is over, so the SUD Queue was cleared."
 es.joinpool_round_over = "La partida terminó, así que se vació la SUD Queue."
 pt.joinpool_round_over = "A partida terminou, então a SUD Queue foi esvaziada."
-
-en.joinpool_no_access = "Only admins can switch the SUD Queue."
-es.joinpool_no_access = "Solo los admins pueden activar o desactivar la SUD Queue."
-pt.joinpool_no_access = "Só admins podem ligar ou desligar a SUD Queue."
-
-en.joinpool_usage = "Usage: sud_joinpool on|off"
-es.joinpool_usage = "Uso: sud_joinpool on|off"
-pt.joinpool_usage = "Uso: sud_joinpool on|off"
-
-en.joinpool_admin_off = "An admin switched the SUD Queue off for this round."
-es.joinpool_admin_off = "Un admin desactivó la SUD Queue en esta partida."
-pt.joinpool_admin_off = "Um admin desligou a SUD Queue nesta partida."
-
-en.joinpool_admin_on = "An admin switched the SUD Queue back on."
-es.joinpool_admin_on = "Un admin volvió a activar la SUD Queue."
-pt.joinpool_admin_on = "Um admin ligou de novo a SUD Queue."
-
-en.joinpool_admin_off_you = "The SUD Queue was switched off for this round, so you are no longer in it."
-es.joinpool_admin_off_you = "La SUD Queue se desactivó en esta partida, así que ya no está en ella."
-pt.joinpool_admin_off_you = "A SUD Queue foi desligada nesta partida, então você não está mais nela."
 
 -- Skill Requirement (v1.6). The welcome and the refusals never name a region (author,
 -- 2026-11-27). skill_spanish is sent in Spanish to everyone, so it is only in es.
@@ -578,9 +550,9 @@ es.joinpool_uneven_other_pick = "%s encaja mejor por elo en %s y fue elegido en 
 pt.joinpool_uneven_other_pick = "%s encaixa melhor por elo nos %s e foi escolhido no seu lugar. Você continua na SUD Queue."
 
 -- To everyone not queued, when the teams are unlocked during an announced search (v1.81).
-en.joinpool_uneven_unlocked = "The teams were unlocked, so the search for a player for %s is paused until they are locked again."
-es.joinpool_uneven_unlocked = "Se desbloquearon los equipos, así que la búsqueda de un jugador para %s queda en pausa hasta que se vuelvan a bloquear."
-pt.joinpool_uneven_unlocked = "Os times foram destravados, então a busca de um jogador para os %s fica pausada até travarem de novo."
+en.joinpool_uneven_unlocked = "The teams were unlocked, so the SUD Queue stopped looking for a player for %s."
+es.joinpool_uneven_unlocked = "Se desbloquearon los equipos, así que la SUD Queue dejó de buscar un jugador para %s."
+pt.joinpool_uneven_unlocked = "Os times foram destravados, então a SUD Queue parou de procurar um jogador para os %s."
 
 -- Ready room key pressed within the grace after the SUD Queue placed them (v1.81).
 en.joinpool_placed_grace = "You were just put on a team, so the ready room key does nothing for %d seconds."
@@ -781,3 +753,56 @@ pt.autoshuffle_back_lock = "Os dois times têm comandante de novo: os times est�
 en.cmd_noshuffle = "Cancel the auto shuffle for this round, any time before it happens (admins)"
 es.cmd_noshuffle = "Cancelar el sorteo automático en esta partida, en cualquier momento antes de que ocurra (admins)"
 pt.cmd_noshuffle = "Cancelar o sorteio automático nesta partida, a qualquer momento antes de acontecer (admins)"
+
+-- Team Lock (v1.9). Lines to everyone stay English; private ones follow !lang.
+en.teamlock_locked = "Teams are now locked."
+es.teamlock_locked = "Los equipos están bloqueados."
+pt.teamlock_locked = "Os times estão travados."
+
+en.teamlock_unlocked = "Teams are now unlocked."
+es.teamlock_unlocked = "Los equipos están desbloqueados."
+pt.teamlock_unlocked = "Os times estão destravados."
+
+en.teamlock_still = "Teams are still locked."
+es.teamlock_still = "Los equipos siguen bloqueados."
+pt.teamlock_still = "Os times continuam travados."
+
+en.teamlock_refused = "A match is underway and teams are locked to keep it balanced."
+es.teamlock_refused = "Hay una partida en curso y los equipos están bloqueados para mantenerla equilibrada."
+pt.teamlock_refused = "Há uma partida em andamento e os times estão travados para mantê-la equilibrada."
+
+en.teamlock_refused_queue = "A match is underway and teams are locked to keep it balanced. Press F4 or type !joinq to join the SUD Queue."
+es.teamlock_refused_queue = "Hay una partida en curso y los equipos están bloqueados para mantenerla equilibrada. Presionar F4 o escribir !joinq para entrar a la SUD Queue."
+pt.teamlock_refused_queue = "Há uma partida em andamento e os times estão travados para mantê-la equilibrada. Aperte F4 ou digite !joinq para entrar na SUD Queue."
+
+en.teamlock_spam = "You tried to join too many times too quickly and were moved to spectator."
+es.teamlock_spam = "Demasiados intentos de entrar en poco tiempo: pasó a espectador."
+pt.teamlock_spam = "Você tentou entrar vezes demais em pouco tempo e foi movido para espectador."
+
+en.teamlock_no_access = "Only admins can lock or unlock the teams."
+es.teamlock_no_access = "Solo los admins pueden bloquear o desbloquear los equipos."
+pt.teamlock_no_access = "Só admins podem travar ou destravar os times."
+
+en.teamlock_off = "The team lock is switched off on this server."
+es.teamlock_off = "El bloqueo de equipos está desactivado en este servidor."
+pt.teamlock_off = "A trava de times está desligada neste servidor."
+
+en.teamlock_thunderdome = "The team lock is off on Thunderdome games."
+es.teamlock_thunderdome = "El bloqueo de equipos está desactivado en las partidas de Thunderdome."
+pt.teamlock_thunderdome = "A trava de times está desligada nas partidas do Thunderdome."
+
+en.teamlock_already_locked = "The teams are already locked."
+es.teamlock_already_locked = "Los equipos ya están bloqueados."
+pt.teamlock_already_locked = "Os times já estão travados."
+
+en.teamlock_already_unlocked = "The teams are already unlocked."
+es.teamlock_already_unlocked = "Los equipos ya están desbloqueados."
+pt.teamlock_already_unlocked = "Os times já estão destravados."
+
+en.cmd_lock = "Lock the teams; the SUD Queue runs while they are locked (admins)"
+es.cmd_lock = "Bloquear los equipos; la SUD Queue funciona mientras estén bloqueados (admins)"
+pt.cmd_lock = "Travar os times; a SUD Queue funciona enquanto estiverem travados (admins)"
+
+en.cmd_unlock = "Unlock the teams; this switches the SUD Queue off and empties it (admins)"
+es.cmd_unlock = "Desbloquear los equipos; esto desactiva y vacía la SUD Queue (admins)"
+pt.cmd_unlock = "Destravar os times; isso desliga e esvazia a SUD Queue (admins)"

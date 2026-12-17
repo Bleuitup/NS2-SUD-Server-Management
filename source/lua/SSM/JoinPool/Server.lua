@@ -29,16 +29,19 @@
 --     type !joinq first.
 --   * 30 s to type !readyq (ReadySeconds). Whoever does not leaves the pool; whoever did stays.
 --     When both are ready, the pair is checked again against the teams as they are then.
---   * Lockteams is required (author, 2026-11-21): the pool only runs while Lockteams v2 is loaded
---     and the teams are locked, because with open teams people come and go and break the pairing.
---     !joinq is refused otherwise. If the teams are unlocked mid-round the pool is kept but paused
---     (members are told once, a pending pair is cancelled) until they are locked again. For the
---     two joins the lock is lifted and put straight back, silently.
+--   * The team lock is the switch (v1.9, author 2026-12-16: "lockteams on = sud queue is on and
+--     lockteams off = sud queue is totally off"): the pool only runs during a live round with the
+--     teams locked (SSM's Team Lock, or Lockteams V2 while a server still runs it), because with
+--     open teams people come and go and break the pairing. !joinq is refused otherwise. Unlocked
+--     mid-round: everyone in the pool is taken out and told, a pending pair and a fill end; locked
+--     again, it starts empty. (Before v1.9 it was kept and paused, and sud_joinpool on|off switched
+--     it per round.) For the SUD Queue's own joins the lock is lifted and put straight back,
+--     silently.
 --   * Queued players are shielded from Shine's AFK kick while they wait (the !readyq deadline
 --     catches anyone who walked away).
 --   * Off on Thunderdome by default (author, 2026-11-21): EnabledOnThunderdome (false) turns it on
---     there; an admin's sud_joinpool on turns it on for the round.
---   * Commands: !joinq, !exitq, !listq, !readyq; sud_joinpool on|off for admins (this round only).
+--     there.
+--   * Commands: !joinq, !exitq, !listq, !readyq, and !okq for admins (uneven fill).
 --   * The scoreboard shows "SUD Queue" in the status column of queued players (client part).
 --   * F4 (v1.5, author 2026-11-26): a spectator pressing F4 (the game's ready room key) while
 --     !joinq would take them joins the pool exactly as with !joinq and stays a spectator. Any
@@ -90,7 +93,7 @@
 local kConfigFile = "SSM_JoinPool.json"
 local kDefaultConfig = {
     Enabled = true,
-    -- Off on Thunderdome unless this is true (an admin's sud_joinpool on still works there).
+    -- Off on Thunderdome unless this is true.
     EnabledOnThunderdome = false,
     MaxDifference = 95,   -- 75 until v1.7b (author, 2026-12-05); a server's existing file keeps its own
     ReadySeconds = 30,
@@ -161,8 +164,6 @@ end
 
 local Pool = {}           -- { steamId, since } in the order they asked
 local Proposal = nil      -- the pair asked to type !readyq
-local offThisRound = false
-local onThisRound = false    -- an admin's sud_joinpool on: lifts the Thunderdome default this round
 local lastEvaluate, lastBroadcast, lastShield = -math.huge, -math.huge, -math.huge
 local poolChanged = true
 local roundStartedAt = nil   -- Shared.GetTime() when the current round went live
@@ -230,14 +231,10 @@ local function IsLive()
     return gamerules ~= nil and gamerules:GetGameStarted()
 end
 
--- "missing" when Lockteams v2 is not loaded or not enabled, "open" when its teams are not locked,
--- "locked" otherwise.
+-- "missing" when the server has no team lock (Team Lock off, and no Lockteams V2), "open" when
+-- the teams are not locked, "locked" otherwise (v1.9: SSM's own Team Lock).
 local function LockState()
-    local lockTeams = Shine and Shine.Plugins and Shine.Plugins.lockteamsv2
-    if not (lockTeams and lockTeams.Enabled) then
-        return "missing"
-    end
-    return lockTeams.TeamLock and "locked" or "open"
+    return SSM.TeamLock_State and SSM.TeamLock_State() or "missing"
 end
 
 local function Say(client, key, ...)
@@ -431,12 +428,12 @@ local function GetIsThunderdome()
     return Shared.GetThunderdomeEnabled ~= nil and Shared.GetThunderdomeEnabled() == true
 end
 
--- nil when the pool is on; "off" (config or an admin, this round) or "thunderdome" otherwise.
+-- nil when the pool is on; "off" (config) or "thunderdome" otherwise.
 local function OffReason()
-    if not Config.Enabled or offThisRound then
+    if not Config.Enabled then
         return "off"
     end
-    if GetIsThunderdome() and Config.EnabledOnThunderdome ~= true and not onThisRound then
+    if GetIsThunderdome() and Config.EnabledOnThunderdome ~= true then
         return "thunderdome"
     end
     return nil
@@ -545,19 +542,16 @@ local function MarkPlaced(client)
     end
 end
 
--- Lockteams ---------------------------------------------------------------------------------
+-- Team lock --------------------------------------------------------------------------------
 
--- Runs `fn` with Lockteams v2's lock lifted if it is on, and puts it back afterwards, even if `fn`
--- fails. Done on the plugin's flag rather than its lock/unlock commands, which would announce both.
+-- Runs `fn` with the team lock lifted for it, and puts it back afterwards, even if `fn` fails.
+-- Silent: nobody is told the lock went off and on.
 local function WithTeamsUnlocked(fn)
-    local lockTeams = Shine and Shine.Plugins and Shine.Plugins.lockteamsv2
-    local relock = lockTeams and lockTeams.Enabled and lockTeams.TeamLock
-    if relock then
-        lockTeams.TeamLock = false
-    end
-    local ok, result = pcall(fn)
-    if relock then
-        lockTeams.TeamLock = true
+    local ok, result
+    if SSM.TeamLock_WithLifted then
+        ok, result = SSM.TeamLock_WithLifted(fn)
+    else
+        ok, result = pcall(fn)
     end
     if not ok then
         Log("placing failed: " .. tostring(result))
@@ -758,8 +752,13 @@ local function ShieldFromAFKKick()
     end
 end
 
--- Teams unlocked (or Lockteams gone) while people wait: keep them, cancel a pending pair, and
--- tell everyone in the pool once. Locked again: tell them the pool is running again.
+local function TeamName(language, team)
+    return SSM.Text(language, team == kTeam1Index and "team_marines" or "team_aliens")
+end
+
+-- Teams unlocked (or the lock gone) during a round (v1.9): the SUD Queue is off. Everyone in it
+-- is taken out and told, a pending pair is cancelled, and a fill that was announced is called off
+-- for everyone else. Locked again, it starts empty.
 local wasLocked = true
 local function WatchLock()
     local locked = LockState() == "locked"
@@ -767,18 +766,24 @@ local function WatchLock()
         return
     end
     wasLocked = locked
-    if #Pool == 0 then
+    if locked or not IsLive() then
         return
     end
-    if not locked and Proposal then
-        ClearProposal()
-    end
-    for _, entry in ipairs(Pool) do
-        local client = FindClient(entry.steamId)
-        if client then
-            Say(client, locked and "joinpool_relocked" or "joinpool_unlocked")
+    if Uneven and Uneven.announced then
+        local inPool = {}
+        for _, entry in ipairs(Pool) do
+            inPool[entry.steamId] = true
         end
+        local team = Uneven.short
+        SayToEveryone(inPool, "joinpool_uneven_unlocked", function(language)
+            return TeamName(language, team)
+        end)
+        Log("uneven fill ended: teams unlocked")
     end
+    if #Pool > 0 then
+        Log(string.format("teams unlocked: %d taken out of the queue", #Pool))
+    end
+    ClearPool(#Pool > 0 and "joinpool_unlocked" or nil)
 end
 
 -- Uneven teams (v1.61a) ------------------------------------------------------------------------
@@ -790,10 +795,6 @@ end
 local function IsPaused()
     return (SSMPause_GetIsGamePaused ~= nil and SSMPause_GetIsGamePaused() == true)
         or (SSMPause_GetIsGamePausing ~= nil and SSMPause_GetIsGamePausing() == true)
-end
-
-local function TeamName(language, team)
-    return SSM.Text(language, team == kTeam1Index and "team_marines" or "team_aliens")
 end
 
 -- The clients who may approve: everyone who can use sud_joinpool.
@@ -1167,19 +1168,7 @@ end
 local function EvaluateUneven(now)
     local state, marines, aliens, short = ReadSides()
     if state == "off" or state == "even" then
-        -- Unlocked while the search was announced: everyone is told it is paused (v1.81). The
-        -- queue itself hears it from WatchLock (joinpool_unlocked), so it is left out here.
-        if state == "off" and Uneven and Uneven.announced and LockState() == "open" then
-            local inPool = {}
-            for _, entry in ipairs(Pool) do
-                inPool[entry.steamId] = true
-            end
-            local team = Uneven.short
-            SayToEveryone(inPool, "joinpool_uneven_unlocked", function(language)
-                return TeamName(language, team)
-            end)
-            Log("uneven fill paused: teams unlocked")
-        end
+        -- Unlocked: WatchLock has already ended the fill and told everyone (v1.9).
         StopUneven(state == "even")
         return
     end
@@ -1497,8 +1486,6 @@ end)
 local oldResetGame
 oldResetGame = Class_ReplaceMethod("NS2Gamerules", "ResetGame", function(self, ...)
     oldResetGame(self, ...)
-    offThisRound = false
-    onThisRound = false
     -- A reset mid-round (sh_reset) tells whoever was queued (v1.82: they were dropped silently).
     ClearPool(#Pool > 0 and "joinpool_reset" or nil)
 end)
@@ -1509,6 +1496,7 @@ end)
 local function TakesPlayer(player)
     return OffReason() == nil and IsLive() and IsBench(player:GetTeamNumber()) and LockState() == "locked"
 end
+SSM.JoinPool_TakesPlayer = TakesPlayer   -- the team lock's refusal line points to the queue
 
 -- !joinq, and F4 (viaF4: the "already in" line says how to leave).
 local function JoinPoolRequest(client, viaF4)
@@ -1739,43 +1727,16 @@ SSM.ListCommand("!readyq", "cmd_ready")
 SSM.AddChatCommand("okq", Approve)
 SSM.ListCommand("!okq", "cmd_okq")
 
--- sud_joinpool on|off, this round only (the pool is on by default and every new round starts on).
--- Who: the server console and every Shine admin (SSM.IsAdmin: anyone in a Shine user group but
--- the skill requirement's allow group), with no config change (author, 2026-11-21: "naturally
--- Shine admins should have access"). Shine access to sud_joinpool also works, for anyone given it
--- explicitly.
+-- Who approves (!okq) and gets the admins' lines: the server console and every Shine admin
+-- (SSM.IsAdmin: anyone in a Shine user group but the skill requirement's allow group; author,
+-- 2026-11-21: "naturally Shine admins should have access"). Shine access to sud_joinpool also
+-- works, for anyone given it explicitly. (sud_joinpool on|off, the per-round switch, went in v1.9:
+-- the team lock is the switch now.)
 local function IsShineAdmin(client)
     return SSM.IsAdmin(client, "sud_joinpool")
 end
 SSM.JoinPool_IsAdmin = IsShineAdmin
 
-Event.Hook("Console_sud_joinpool", function(caller, word)
-    local allowed = not caller or IsShineAdmin(caller)
-    local function Reply(key)
-        local text = SSM.Text(SSM.LanguageOf(caller), key)
-        SSM.Print(caller, text)
-        if caller then
-            SSM.Notify(caller, text)
-        end
-    end
-    if not allowed then
-        Reply("joinpool_no_access")
-        return
-    end
-    word = word and string.lower(word)
-    if word == "off" then
-        offThisRound = true
-        ClearPool("joinpool_admin_off_you")
-        SayToEveryone(nil, "joinpool_admin_off", function() end)
-    elseif word == "on" then
-        offThisRound = false
-        onThisRound = true
-        SayToEveryone(nil, "joinpool_admin_on", function() end)
-    else
-        Reply("joinpool_usage")
-    end
-end)
-SSM.ListCommand("sud_joinpool", "cmd_sud_joinpool", true)
 
 -- For the tests.
 SSM.JoinPool_GetPool = function() return Pool end

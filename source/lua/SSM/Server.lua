@@ -17,3 +17,6 @@ Script.Load("lua/SSM/AllTalk/Server.lua")
 Script.Load("lua/SSM/PlayerMenu/Server.lua")
 Script.Load("lua/SSM/AutoShuffle/Server.lua")
 Script.Load("lua/SSM/AfkOff/Server.lua")
+
+-- Last, so its join refusal runs before the other features' JoinTeam wraps (v1.9).
+Script.Load("lua/SSM/TeamLock/Server.lua")

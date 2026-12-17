@@ -87,6 +87,21 @@ local function Reset(config)
         AddChatCommand = function(word, fn) Commands[word] = fn end,
         ListCommand = function(usage, key) Listed[usage] = key end,
         IsAdmin = function(client, access) return Admins[client] == true and access == "sud_noshuffle" end,
+        -- v1.9: the team lock's quiet lift and relock, as TeamLock/Server.lua does them for
+        -- Lockteams V2 (the stand-in here); its own lock is tested in teamlock.lua.
+        TeamLock_Unlock = function(quiet)
+            local lock = Shine and Shine.Plugins and Shine.Plugins.lockteamsv2
+            if not (quiet and lock and lock.Enabled and lock.TeamLock) then return false end
+            lock.TeamLock = false
+            lock.JoinAttempts = {}
+            return true
+        end,
+        TeamLock_Lock = function(quiet)
+            local lock = Shine and Shine.Plugins and Shine.Plugins.lockteamsv2
+            if not (quiet and lock and lock.Enabled) or lock.TeamLock then return false end
+            lock.TeamLock = true
+            return true
+        end,
         LanguageOf = function(client) return Languages[client] or "en" end,
         Notify = function(client, text) table.insert(client.player.lines, text) end,
         Text = function(language, key, ...)
