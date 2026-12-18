@@ -663,9 +663,9 @@ es.joinpool_reset = "Se reinició la partida, así que se vació la SUD Queue. P
 pt.joinpool_reset = "A partida foi reiniciada, então a SUD Queue foi esvaziada. Aperte a tecla da sala de espera (F4 por padrão) ou digite !joinq quando a partida começar."
 
 -- v1.82: under the admins' !okq heading: team averages after joining, and the gap.
-en.joinpool_heading_okq_elo = "After joining: %s %d vs %s %d (%s)"
-es.joinpool_heading_okq_elo = "Al entrar: %s %d vs %s %d (%s)"
-pt.joinpool_heading_okq_elo = "Depois de entrar: %s %d vs %s %d (%s)"
+en.joinpool_heading_okq_elo = "After joining: %s vs %s (%s)"
+es.joinpool_heading_okq_elo = "Al entrar: %s vs %s (%s)"
+pt.joinpool_heading_okq_elo = "Depois de entrar: %s vs %s (%s)"
 
 -- v1.82: the status line under the top of the HUD while a short team is filled (%d: seconds left).
 en.joinpool_status_search = "SUD Queue - Finding a Replacement in %ds"

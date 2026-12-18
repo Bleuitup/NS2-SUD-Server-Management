@@ -115,7 +115,7 @@ Click a player on the scoreboard:
 While teams ready up, each team on the scoreboard shows a green tick and [b][Ready][/b] or a red cross and [b][Not Ready][/b], until the countdown starts.
 
 [h1]Skill tooltip[/h1]
-Hover a skill badge on the scoreboard: Marine skill in teal, Alien skill in orange. Before the round every number shows; during a round, only the player's own side.
+Hover a skill badge on the scoreboard: Marine skill in blue, Alien skill in yellow. Before the round every number shows; during a round, only the player's own side.
 
 The pause and the handling of disconnected players are ported from Dragon's NSL Mod.
 The team lock is based on Tik's [Shine] Lock Teams.

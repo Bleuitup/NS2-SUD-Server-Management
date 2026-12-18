@@ -2,9 +2,10 @@
 --
 -- The tooltip on a scoreboard skill badge (the game's own, GetSkillIconTooltip in GUIScoreboard.lua)
 -- is white text on black. Here:
---   - Marine lines (field and commander) in the Marine team color, kMarineTeamColorFloat (#4DDBFF);
---     Alien lines in the Alien font color, kAlienFontColor (#E69F37). The author picked both from
---     a mockup with every Marine and Alien color in the game's code.
+--   - Marine lines (field and commander) in the Marine team color, kMarineTeamColor (#4DB1FF);
+--     Alien lines in the Alien team color, kAlienTeamColor (#FFCA3A). v1.83 used the teal
+--     kMarineTeamColorFloat and the orange kAlienFontColor; v1.91 (author 2026-12-18) moved to the
+--     colors build 346's server browser gives player names, so every team color SSM shows matches.
 --   - "Skill" is white when it is the average (a player on neither team) and in the side's color
 --     when the game shows that side's skill there (a player on Marines or Aliens).
 --   - Pregame, and any player on neither team: every line, as the game shows them ("since it's
@@ -26,8 +27,16 @@
 -- not found: one console line, and the game's tooltip stays as it is. An error: logged once, and
 -- the game's own text is shown.
 
-local kMarineColor = kMarineTeamColorFloat or Color(0.302, 0.859, 1, 1)
-local kAlienColor = kAlienFontColor or Color(0.901, 0.623, 0.215, 1)
+-- The game's team colors are 0xRRGGBB numbers (Globals.lua). Turned into a Color with plain maths,
+-- so it needs no bit library.
+local function ColorFromInt(value, fallback)
+    if type(value) ~= "number" then
+        value = fallback
+    end
+    return Color(math.floor(value / 65536) % 256 / 255, math.floor(value / 256) % 256 / 255, value % 256 / 255, 1)
+end
+local kMarineColor = ColorFromInt(kMarineTeamColor, 0x4DB1FF)
+local kAlienColor = ColorFromInt(kAlienTeamColor, 0xFFCA3A)
 
 local function Log(text)
     Shared.Message("[NS2 SUD] skill tooltip: " .. text)

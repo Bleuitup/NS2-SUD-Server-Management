@@ -94,7 +94,9 @@ end)
 -- v1.82 (author 2026-12-07): green, as action requests are in chat, or magenta for a status (the
 -- pick waiting for an !okq); the plain font of the game's team messages ("New exosuit modules:
 -- refit at an Armory", AgencyFB Large at 1:1, no outline). An optional smaller magenta line goes
--- under it (the admins' team averages after joining).
+-- under it (the admins' team averages after joining). v1.91 (author 2026-12-18): in that line each
+-- side and the gap take the team's color, the game's kMarineTeamColor and kAlienTeamColor (the
+-- 346 server browser's), drawn as one text item per part, side by side, centered together.
 local kHeadingSeconds = 5
 local kHeadingFade = 1
 local kActionColor = { 0, 1, 0 }   -- the green of action lines in chat
@@ -102,7 +104,16 @@ local kStatusColor = { 1, 0, 1 }   -- the magenta of the [NS2 SUD] tag
 local kHeadingY = 0.3              -- from the top, as a share of the screen height
 local kSubOffset = 38              -- the smaller line, this far below (at 1080p)
 
-local heading = nil   -- { item, sub, color, shownAt }
+local heading = nil   -- { item, subs, subColors, color, shownAt }
+
+-- The game's team colors are 0xRRGGBB numbers (Globals.lua); plain maths, no bit library.
+local function ColorFromInt(value, fallback)
+    if type(value) ~= "number" then
+        value = fallback
+    end
+    return { math.floor(value / 65536) % 256 / 255, math.floor(value / 256) % 256 / 255, value % 256 / 255 }
+end
+local kSubTeamColors = { [1] = ColorFromInt(kMarineTeamColor, 0x4DB1FF), [2] = ColorFromInt(kAlienTeamColor, 0xFFCA3A) }
 
 local function NewText(fontName, fallback)
     local item = GUIManager:CreateTextItem()
@@ -119,7 +130,8 @@ local function HeadingItems()
     if not heading then
         heading = {
             item = NewText("kAgencyFB_Large", "fonts/AgencyFB_large.fnt"),
-            sub = NewText("kAgencyFB_Medium", "fonts/AgencyFB_medium.fnt")
+            subs = {},
+            subColors = {}
         }
     end
     return heading
@@ -128,7 +140,45 @@ end
 local function SetHeadingAlpha(alpha)
     local c = heading.color
     heading.item:SetColor(Color(c[1], c[2], c[3], alpha))
-    heading.sub:SetColor(Color(kStatusColor[1], kStatusColor[2], kStatusColor[3], alpha))
+    for i, item in ipairs(heading.subs) do
+        local s = heading.subColors[i] or kStatusColor
+        item:SetColor(Color(s[1], s[2], s[3], alpha))
+    end
+end
+
+local function HideSubs(from)
+    for i = from, #heading.subs do
+        heading.subs[i]:SetIsVisible(false)
+    end
+end
+
+-- The smaller line: one text item per colored part, left-aligned one after the other, the whole
+-- line centered.
+local function ShowSub(text, y, scale)
+    local parts = SSM_JoinPool_ColorParts and SSM_JoinPool_ColorParts(text) or { { text } }
+    local widths, total = {}, 0
+    for i, part in ipairs(parts) do
+        local item = heading.subs[i]
+        if not item then
+            item = NewText("kAgencyFB_Medium", "fonts/AgencyFB_medium.fnt")
+            item:SetTextAlignmentX(GUIItem.Align_Min)
+            heading.subs[i] = item
+        end
+        item:SetText(part[1])
+        item:SetScale(Vector(scale, scale, 0))
+        widths[i] = item:GetTextWidth(part[1]) * scale
+        total = total + widths[i]
+    end
+    local x = -total / 2
+    heading.subColors = {}
+    for i, part in ipairs(parts) do
+        local item = heading.subs[i]
+        item:SetPosition(Vector(x, y, 0))
+        item:SetIsVisible(true)
+        heading.subColors[i] = kSubTeamColors[part[2]] or kStatusColor
+        x = x + widths[i]
+    end
+    HideSubs(#parts + 1)
 end
 
 Client.HookNetworkMessage("SSM_Heading", function(message)
@@ -139,14 +189,10 @@ Client.HookNetworkMessage("SSM_Heading", function(message)
         items.item:SetText(message.text or "")
         items.item:SetScale(Vector(scale, scale, 0))
         items.item:SetPosition(Vector(0, y, 0))
-        local sub = message.sub or ""
-        items.sub:SetText(sub)
-        items.sub:SetScale(Vector(scale, scale, 0))
-        items.sub:SetPosition(Vector(0, y + GUIScale(kSubOffset), 0))
+        ShowSub(message.sub or "", y + GUIScale(kSubOffset), scale)
         items.color = message.status and kStatusColor or kActionColor
         SetHeadingAlpha(1)
         items.item:SetIsVisible(true)
-        items.sub:SetIsVisible(sub ~= "")
         items.shownAt = Shared.GetTime(true)
     end)
     if not ok then
@@ -161,7 +207,7 @@ Event.Hook("UpdateClient", function()
     local age = Shared.GetTime(true) - heading.shownAt
     if age >= kHeadingSeconds + kHeadingFade then
         heading.item:SetIsVisible(false)
-        heading.sub:SetIsVisible(false)
+        HideSubs(1)
         heading.shownAt = nil
     elseif age > kHeadingSeconds then
         SetHeadingAlpha(1 - (age - kHeadingSeconds) / kHeadingFade)

@@ -119,6 +119,9 @@ team is closest to the new commander's, and the gap:
 - Anyone connected can be listed, on any team (the commander's own included) or spectating.
   Bots and players with a commander skill of exactly 0 (never commanded) are left out.
 - `+` means that player is above the new commander, `-` below.
+- From v1.91 each listed name is in the color of the team that player is on at that moment: Marines
+  blue, Aliens yellow (the game's team colors, as in build 346's server browser). Players in the
+  ready room or spectating, and the gaps, stay white. The console list has no colors.
 - At most one list every 30 seconds per commander on the same side. Switching between the Marine
   and Alien chair skips that wait, and another player taking a chair is never held back by it.
   Only in pregame: never during the countdown or when the round starts (the game logging the
@@ -345,7 +348,8 @@ From v1.81b the requests to act also show as a short heading in the middle of th
 "waiting for an admin's `!okq`" and the admins' "type `!okq`". From v1.82 the heading is green, in
 the game's large marine font without an outline; the pick's own "waiting" heading is magenta (it is
 status), and the admins' heading has a magenta line under it with the team averages after joining
-("After joining: Marines 1050 vs Aliens 1000 (+50 Marines)").
+("After joining: Marines 1050 vs Aliens 1000 (+50 Marines)"). From v1.91 "Marines 1050" is in the
+Marine blue, "Aliens 1000" in the Alien yellow, and the gap in the color of the team it favors.
 
 From v1.82 everyone sees the search's status in magenta on a dark box under the top bar of the
 screen: "SUD Queue - Finding a Replacement in 25s" counting down, "SUD Queue - All specs are
@@ -646,8 +650,9 @@ New in v1.81, moved from Bleu's Improved Tooltips. While Shine's tournament mode
 ## Skill tooltip
 
 New in v1.83. The tooltip on a skill badge on the scoreboard (the game's own) shows Marine skill in
-the game's Marine team color (teal, `kMarineTeamColorFloat`) and Alien skill in its Alien font
-color (orange, `kAlienFontColor`), the commander's too. Everything else stays white.
+the game's Marine team color (blue, `kMarineTeamColor`) and Alien skill in its Alien team color
+(yellow, `kAlienTeamColor`), the commander's too. Everything else stays white. These are the colors
+build 346's server browser gives player names (from v1.91; v1.83 used teal and orange).
 
 - **Before the round** (and for anyone on neither team, at any time): every line, as the game
   shows them. **Skill** is white when it is the average (a player on neither team), and in the

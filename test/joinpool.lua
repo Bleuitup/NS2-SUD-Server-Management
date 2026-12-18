@@ -1665,7 +1665,29 @@ p1 = NewPlayer("P1", kSpectatorIndex, 1400)
 Say(p1, "!joinq"); Run(7.5); Say(p1, "!readyq"); Run(21)
 local hd = HeadingData(Admin, "P1 is the pick for Marines: type !okq to approve")
 -- Marines (7*1000 + 1400)/8 = 1050, Aliens 1000.
-check(hd and hd.status == false and hd.sub == "After joining: Marines 1050 vs Aliens 1000 (+50 Marines)", "admins: green heading, elo line under it")
+check(hd and hd.status == false and hd.sub == "After joining: {1}Marines 1050{0} vs {2}Aliens 1000{0} ({1}+50 Marines{0})", "admins: green heading, elo line under it, team parts marked (v1.91): " .. tostring(hd and hd.sub))
+
+-- v1.91: how the client splits that line into colored parts (JoinPool/Shared.lua).
+do
+    local register = Shared.RegisterNetworkMessage
+    Shared.RegisterNetworkMessage = function() end
+    dofile("source/lua/SSM/JoinPool/Shared.lua")
+    Shared.RegisterNetworkMessage = register
+    local function Flat(parts)
+        local out = {}
+        for i, part in ipairs(parts) do out[i] = part[1] .. "|" .. tostring(part[2]) end
+        return table.concat(out, ";")
+    end
+    check(Flat(SSM_JoinPool_ColorParts(hd.sub)) == "After joining: |nil;Marines 1050|1; vs |nil;Aliens 1000|2; (|nil;+50 Marines|1;)|nil",
+        "parts: magenta, blue, magenta, yellow, magenta, blue, magenta: " .. Flat(SSM_JoinPool_ColorParts(hd.sub)))
+    check(Flat(SSM_JoinPool_ColorParts("plain text")) == "plain text|nil", "no marks: one magenta part")
+    check(#SSM_JoinPool_ColorParts("") == 0, "empty: no parts")
+    check(Flat(SSM_JoinPool_ColorParts("{2}Aliens 900{0}")) == "Aliens 900|2", "marks at both ends: no empty parts")
+    check(Flat(SSM_JoinPool_ColorParts("a {x} b")) == "a {x} b|nil", "other braces stay text")
+end
+-- The elo line takes three parts, already marked, in every language.
+check(SSM.Text("en", "joinpool_heading_okq_elo", "{1}Marines 1000{0}", "{2}Aliens 1000{0}", "0") == "After joining: {1}Marines 1000{0} vs {2}Aliens 1000{0} (0)", "the three languages take three parts")
+check(SSM.Text("es", "joinpool_heading_okq_elo", "A", "B", "C") == "Al entrar: A vs B (C)" and SSM.Text("pt", "joinpool_heading_okq_elo", "A", "B", "C") == "Depois de entrar: A vs B (C)", "Spanish and Portuguese")
 local hp = HeadingData(p1, "You are the pick for Marines: waiting for an admin's !okq")
 check(hp and hp.status == true and hp.sub == "", "the pick: a magenta (status) heading")
 local ha = HeadingData(m[8], "Marines need a player: press F4 or type !joinq")

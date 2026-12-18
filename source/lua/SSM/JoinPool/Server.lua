@@ -889,6 +889,11 @@ local function ReadyCount()
     return count
 end
 
+-- A part of the heading's smaller line in a team's color (v1.91; see SSM_JoinPool_ColorParts).
+local function TeamMarked(team, text)
+    return "{" .. team .. "}" .. text .. "{0}"
+end
+
 local function TellPick(best, marines, aliens, short, admins)
     for _, client in ipairs(admins) do
         local language = SSM.LanguageOf(client)
@@ -898,11 +903,16 @@ local function TellPick(best, marines, aliens, short, admins)
             SSM.NotifyAction(client, SSM.Text(language, "joinpool_uneven_pick_body", best.body.name, best.body.class), true)
         end
         SSM.NotifyAction(client, SSM.Text(language, "joinpool_uneven_pick_okq"), true)
+        -- v1.91: each side and the gap in that team's color (SSM_JoinPool_ColorParts).
+        local gap = FormatGap(language, best.after)
+        if math.floor(math.abs(best.after) + 0.5) ~= 0 then
+            gap = TeamMarked(best.after > 0 and kTeam1Index or kTeam2Index, gap)
+        end
         SendHeading(client, SSM.Text(language, "joinpool_heading_okq", best.name, TeamName(language, short)),
             SSM.Text(language, "joinpool_heading_okq_elo",
-                TeamName(language, kTeam1Index), math.floor(best.marineAverage + 0.5),
-                TeamName(language, kTeam2Index), math.floor(best.alienAverage + 0.5),
-                FormatGap(language, best.after)))
+                TeamMarked(kTeam1Index, TeamName(language, kTeam1Index) .. " " .. math.floor(best.marineAverage + 0.5)),
+                TeamMarked(kTeam2Index, TeamName(language, kTeam2Index) .. " " .. math.floor(best.alienAverage + 0.5)),
+                gap))
     end
 end
 

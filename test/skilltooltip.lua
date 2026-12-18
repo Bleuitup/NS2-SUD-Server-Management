@@ -26,8 +26,8 @@ kGameState = { NotStarted = 1, WarmUp = 2, PreGame = 3, Countdown = 4, Started =
 GUIItem = { Left = 0, Top = 0, Align_Min = 0 }
 function Vector(x, y, z) return { x = x, y = y, z = z } end
 function Color(r, g, b, a) return { r, g, b, a or 1 } end
-kMarineTeamColorFloat = Color(0.302, 0.859, 1)
-kAlienFontColor = Color(0.901, 0.623, 0.215, 1)
+kMarineTeamColor = 0x4DB1FF
+kAlienTeamColor = 0xFFCA3A
 -- No global ResolveLocalizedString: in the game it is a file local of GUIScoreboard.lua (v1.83
 -- called it as a global and failed on every tooltip). Locale is the game's global lookup.
 local kStrings = { SKILLTIER_SQUADLEADER = "Squad Leader" }
@@ -198,7 +198,8 @@ check(LayerOf(tip, "Skill: 2450") == "white" and LayerOf(tip, "Skill Tier: Veter
 check(LayerOf(tip, "Marine: 2570") == "marine" and LayerOf(tip, "Marine: 1650") == "marine", "Marine lines (field and commander) in the Marine color")
 check(LayerOf(tip, "Alien: 2330") == "alien" and LayerOf(tip, "Alien: 1950") == "alien", "Alien lines (field and commander) in the Alien color")
 check(LayerOf(tip, "Com Tier: Squad Leader (3)") == "white" and LayerOf(tip, "Com Skill: 1800") == "white", "Com Tier and Com Skill in white")
-check(tip.ssmMarineLines.color == kMarineTeamColorFloat and tip.ssmAlienLines.color == kAlienFontColor, "the game's kMarineTeamColorFloat and kAlienFontColor")
+local function Same(c, r, g, b) return math.abs(c[1] - r / 255) < 1e-9 and math.abs(c[2] - g / 255) < 1e-9 and math.abs(c[3] - b / 255) < 1e-9 and c[4] == 1 end
+check(Same(tip.ssmMarineLines.color, 0x4D, 0xB1, 0xFF) and Same(tip.ssmAlienLines.color, 0xFF, 0xCA, 0x3A), "v1.91: the game's kMarineTeamColor and kAlienTeamColor (the 346 browser's)")
 check(tip.ssmMarineLines.visible and tip.ssmAlienLines.visible, "both color layers shown")
 check(tip.ssmMarineLines.pos.x == 10 and tip.ssmMarineLines.pos.y == 10 and tip.ssmAlienLines.font == tip.tooltip.font,
     "color layers at the text's place, in its font")

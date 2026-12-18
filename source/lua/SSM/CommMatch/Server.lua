@@ -123,9 +123,10 @@ local function Round(value)
     return math.floor(value + 0.5)
 end
 
--- The closest players to `subject` commanding `team`, as rows ("1. Pepe  +12"), closest first:
--- the first `limit` (kListCount when nil). Returns "no_skill" when the subject has never
--- commanded, or an empty table when nobody else has.
+-- The closest players to `subject` commanding `team`, closest first: the first `limit`
+-- (kListCount when nil). Each row is { head = "1. Pepe", tail = " +12", team = the team that
+-- player is on now }; in chat the head takes that team's color (v1.91), the console gets RowText.
+-- Returns "no_skill" when the subject has never commanded, or an empty table when nobody else has.
 local function GetRows(subject, team, limit)
     local otherTeam = team == kTeam1Index and kTeam2Index or kTeam1Index
 
@@ -139,7 +140,7 @@ local function GetRows(subject, team, limit)
         if player ~= subject and GetListedClient(player) then
             local skill = GetCommanderSkillFor(player, otherTeam)
             if skill then
-                list[#list + 1] = { name = player:GetName(), gap = Round(skill - own) }
+                list[#list + 1] = { name = player:GetName(), gap = Round(skill - own), team = player:GetTeamNumber() }
             end
         end
     end)
@@ -154,9 +155,20 @@ local function GetRows(subject, team, limit)
     local rows = {}
     for i = 1, math.min(limit or kListCount, #list) do
         local entry = list[i]
-        rows[i] = string.format("%d. %s  %+d", i, entry.name, entry.gap)
+        rows[i] = { head = string.format("%d. %s", i, entry.name), tail = string.format(" %+d", entry.gap), team = entry.team }
     end
     return rows
+end
+
+-- A row as one text: "1. Pepe  +12".
+local function RowText(row)
+    return row.head .. " " .. row.tail
+end
+
+-- One row in chat, the name in the color of the team that player is on now (Marines blue, Aliens
+-- yellow, anyone else white). `client` nil = everyone.
+local function NotifyRow(client, row)
+    SSM.NotifyRow(client, row.head, SSM.TeamChatColor(row.team), row.tail)
 end
 
 -- The message lines, or nil when there is nothing to say.
@@ -176,7 +188,7 @@ function SSM_CommMatch_GetLines(commander)
         { string.format("%s took %s commander. Closest %s commanders:", commander:GetName(), names.title, names.other) }
     }
     for _, row in ipairs(rows) do
-        lines[#lines + 1] = { row, true }
+        lines[#lines + 1] = { RowText(row), true, row = row }
     end
 
     return lines
@@ -237,7 +249,11 @@ local function OnCommanderLogin(commander, forced)
 
     LastPost[steamId] = { time = now, team = team }
     for _, line in ipairs(lines) do
-        SSM.NotifyAll(line[1], line[2])
+        if line.row then
+            NotifyRow(nil, line.row)
+        else
+            SSM.NotifyAll(line[1], line[2])
+        end
     end
 end
 
@@ -275,7 +291,7 @@ local function SendRows(client, header, rows)
     end
     SSM.Notify(client, header)
     for _, row in ipairs(rows) do
-        SSM.Notify(client, row, true)
+        NotifyRow(client, row)
     end
     return true
 end
@@ -287,7 +303,7 @@ local function PrintRows(client, header, rows)
     end
     SSM.Print(client, header)
     for _, row in ipairs(rows) do
-        SSM.Print(client, "  " .. row)
+        SSM.Print(client, "  " .. RowText(row))
     end
     return true
 end

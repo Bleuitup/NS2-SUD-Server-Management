@@ -94,6 +94,26 @@ function SSM.NotifyAll(text, continued, always)
         kTextColor[1], kTextColor[2], kTextColor[3], text)
 end
 
+-- Team colors in chat (v1.91, author 2026-12-18): the game's kMarineTeamColor (0x4DB1FF) and
+-- kAlienTeamColor (0xFFCA3A), the colors build 346's server browser gives player names. Anyone not
+-- on Marines or Aliens gets nil: the normal text color.
+local kTeamChatColors = { [1] = { 77, 177, 255 }, [2] = { 255, 202, 58 } }
+function SSM.TeamChatColor(teamNumber)
+    return kTeamChatColors[teamNumber]
+end
+
+-- A row under a header whose first part (a player's name) has its own color and the rest the
+-- normal text color: Shine's prefix slot holds the first part. `color` nil = the text color.
+-- `client` nil = everyone. Shine only.
+function SSM.NotifyRow(client, head, color, tail)
+    if not (Shine and Shine.NotifyDualColour) then
+        return
+    end
+    color = color or kTextColor
+    Shine:NotifyDualColour(client, color[1], color[2], color[3], head,
+        kTextColor[1], kTextColor[2], kTextColor[3], tail)
+end
+
 -- One line in the client's console.
 function SSM.Print(client, text)
     if client then

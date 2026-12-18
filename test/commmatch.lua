@@ -45,8 +45,9 @@ function SaveConfigFile(name, data) Files[name] = data end
 Event = { Hook = function() end }
 
 Shine = {
-    NotifyDualColour = function(_, target, _, _, _, prefix, _, _, _, text)
-        Sent[#Sent + 1] = { target = target, prefix = prefix, text = text }
+    NotifyDualColour = function(_, target, pr, pg, pb, prefix, r, g, b, text)
+        Sent[#Sent + 1] = { target = target, prefix = prefix, text = text,
+            prefixColor = string.format("%d,%d,%d", pr, pg, pb), color = string.format("%d,%d,%d", r, g, b) }
     end
 }
 
@@ -81,9 +82,14 @@ local function Login(player, forced)
     return CommandStructure.LoginPlayer({}, player, forced)
 end
 
+-- v1.91: a list row has the name in Shine's prefix slot (its team color) and the gap as the text;
+-- put back together here as one line, as the chat shows it.
+local function IsRow(m)
+    return m.prefix ~= "" and m.prefix ~= "[NS2 SUD]"
+end
 local function Texts()
     local t = {}
-    for i, m in ipairs(Sent) do t[i] = m.text end
+    for i, m in ipairs(Sent) do t[i] = IsRow(m) and (m.prefix .. " " .. m.text) or m.text end
     return t
 end
 
@@ -117,7 +123,17 @@ check(t[4] == "3. Ana  -20", "spectator listed, minus when below: " .. tostring(
 check(t[5] == "4. LZZ  -35", "same-team player listed: " .. tostring(t[5]))
 check(t[6] == "5. Leo  +400", "fifth: " .. tostring(t[6]))
 check(Sent[1].target == nil, "sent to everyone")
-check(Sent[1].prefix == "[NS2 SUD]" and Sent[2].prefix == "", "tag on the header only")
+check(Sent[1].prefix == "[NS2 SUD]" and IsRow(Sent[2]), "tag on the header only")
+-- v1.91: each name in the color of the team that player is on now, the gap white.
+local kBlue, kYellow, kWhite = "77,177,255", "255,202,58", "255,255,255"
+check(Sent[2].prefixColor == kWhite, "ready room name white: " .. Sent[2].prefixColor)
+check(Sent[3].prefixColor == kYellow, "alien name yellow: " .. Sent[3].prefixColor)
+check(Sent[4].prefixColor == kWhite, "spectator name white: " .. Sent[4].prefixColor)
+check(Sent[5].prefixColor == kBlue, "marine name blue: " .. Sent[5].prefixColor)
+check(Sent[6].prefixColor == kYellow and Sent[6].prefix == "5. Leo" and Sent[6].text == " +400", "name in the prefix, gap as the text")
+local allWhite = true
+for i = 2, 6 do allWhite = allWhite and Sent[i].color == kWhite end
+check(allWhite and Sent[1].color == kWhite, "the gaps and the header stay white")
 for _, text in ipairs(t) do
     check(not text:find("Newbie") and not text:find("Bot") and not text:find("Max"), "left out: " .. text)
 end
@@ -362,7 +378,7 @@ local onlyAna = true
 for _, line in ipairs(Printed) do if line.target ~= Ana.client then onlyAna = false end end
 check(onlyAna, "console: only the caller's")
 check(not table.concat(p, "\n"):find("Newbie") and not table.concat(p, "\n"):find("Bot"), "console: never commanded and bots left out")
-check(Sent[1].prefix == "[NS2 SUD]" and Sent[2].prefix == "" and Sent[7].prefix == "[NS2 SUD]", "tag on the headers only")
+check(Sent[1].prefix == "[NS2 SUD]" and IsRow(Sent[2]) and Sent[7].prefix == "[NS2 SUD]", "tag on the headers only")
 
 -- From the ready room: both chairs too. With / as well.
 Say(Juan, "/mycomm")
@@ -418,7 +434,7 @@ check(#Sent == 1 and Sent[1].text == "Both command chairs are taken, so there is
 -- Alien chair only.
 Bleu.commander = false
 Say(Ana, "!comm")
-check(#Sent == 7 and Sent[1].text == "Pepe is Alien commander. Closest marine commanders:" and Sent[2].text == "1. Bleu  -10",
+check(#Sent == 7 and Sent[1].text == "Pepe is Alien commander. Closest marine commanders:" and Texts()[2] == "1. Bleu  -10",
     "alien commander: " .. tostring(Sent[1] and Sent[1].text))
 Pepe2.commander = false
 
@@ -436,7 +452,7 @@ Bot2.commander = false
 -- In the caller's language.
 SSM.SetLanguage(Ana.client, "es")
 Say(Ana, "!mycomm")
-check(Sent[1].text == "Si comanda Marines, los comandantes alien más cercanos:" and Sent[2].text == "1. Leo  +180", "Spanish: " .. tostring(Sent[1].text))
+check(Sent[1].text == "Si comanda Marines, los comandantes alien más cercanos:" and Texts()[2] == "1. Leo  +180", "Spanish: " .. tostring(Sent[1].text))
 Say(Ana, "!comm")
 check(Sent[1].text == "No hay nadie en una silla de comandante.", "Spanish !comm: " .. tostring(Sent[1].text))
 SSM.SetLanguage(Ana.client, "en")
